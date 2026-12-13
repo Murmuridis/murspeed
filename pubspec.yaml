@@ -1,5 +1,5 @@
 name: murspeed
-description: МурСкорость — скорость и предупреждения о камерах (OpenStreetMap + Waze).
+description: МурСкорость — скорость и предупреждения о камерах.
 publish_to: none
 version: 1.0.0+1
 

@@ -21,7 +21,7 @@ Future<void> main() async {
   await osm.loadCache(settings.prefs);
   final alerts = AlertService(settings);
   await alerts.init();
-  final ctrl = DriveController(settings, osm, WazeSource(), alerts);
+  final ctrl = DriveController(settings, osm, alerts);
   runApp(MurSpeedApp(ctrl: ctrl, settings: settings));
 }
 
@@ -137,7 +137,6 @@ class _DriveScreenState extends State<DriveScreen> {
           child: Wrap(children: [
             chip(c.gpsStatus),
             chip(c.osm.status),
-            chip(c.waze.status),
           ]),
         ),
         IconButton(
@@ -293,15 +292,6 @@ class SettingsSheet extends StatelessWidget {
                   title: const Text('Звуковой сигнал'),
                   value: settings.beep,
                   onChanged: (v) => settings.update(beep: v),
-                ),
-                SwitchListTile(
-                  title: const Text('Отметки Waze (полиция, камеры)'),
-                  subtitle: const Text('Неофициальный доступ, может не работать'),
-                  value: settings.waze,
-                  onChanged: (v) {
-                    settings.update(waze: v);
-                    ctrl.onSettingsChanged();
-                  },
                 ),
                 SwitchListTile(
                   title: const Text('Режим Франции'),

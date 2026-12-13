@@ -10,11 +10,10 @@ import 'settings.dart';
 import 'sources.dart';
 
 class DriveController extends ChangeNotifier {
-  DriveController(this.settings, this.osm, this.waze, this.alerts);
+  DriveController(this.settings, this.osm, this.alerts);
 
   final Settings settings;
   final OsmSource osm;
-  final WazeSource waze;
   final AlertService alerts;
 
   double speedKmh = 0;
@@ -27,7 +26,6 @@ class DriveController extends ChangeNotifier {
   String? fatal;
 
   StreamSubscription<Position>? _sub;
-  Timer? _wazeTimer;
   final Set<String> _warned = {};
 
   int? get limit => osm.limit;
@@ -66,26 +64,9 @@ class DriveController extends ChangeNotifier {
       notifyListeners();
     });
 
-    _wazeTimer = Timer.periodic(const Duration(seconds: 30), (_) => _pollWaze());
   }
-
-  Future<void> _pollWaze() async {
-    final p = pos;
-    if (!settings.waze) {
-      waze.items = [];
-      waze.status = 'Waze: выкл';
-      notifyListeners();
-      return;
-    }
-    if (p == null) return;
-    await waze.fetch(p.latitude, p.longitude);
-    notifyListeners();
-  }
-
-  Future<void> onSettingsChanged() => _pollWaze();
 
   void _onPosition(Position p) {
-    final firstFix = pos == null;
     pos = p;
     final v = p.speed.isNaN || p.speed < 0 ? 0.0 : p.speed;
     speedKmh = v * 3.6 < 2 ? 0.0 : v * 3.6;
@@ -96,7 +77,6 @@ class DriveController extends ChangeNotifier {
         ? 'GPS: слабый (±${p.accuracy.round()} м)'
         : 'GPS: ок';
 
-    if (firstFix) _pollWaze();
     osm.maybeRefresh(p.latitude, p.longitude, settings.prefs).then((changed) {
       if (changed) notifyListeners();
     });
@@ -108,19 +88,7 @@ class DriveController extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Hazard> _all() {
-    final out = <Hazard>[...osm.items];
-    for (final w in waze.items) {
-      if (w.kind != HazardKind.police) {
-        // не дублируем камеру, которая уже есть в OSM
-        final dup = osm.items.any(
-            (o) => distanceM(o.lat, o.lon, w.lat, w.lon) < 80);
-        if (dup) continue;
-      }
-      out.add(w);
-    }
-    return out;
-  }
+  List<Hazard> _all() => osm.items;
 
   void _evaluate(Position p) {
     final v = p.speed.isNaN ? 0.0 : math.max(0.0, p.speed);
@@ -190,7 +158,6 @@ class DriveController extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
-    _wazeTimer?.cancel();
     super.dispose();
   }
 }
