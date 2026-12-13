@@ -1,0 +1,302 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+import 'parsers.dart';
+import 'sources.dart';
+
+enum SrcType { osmNear, osmCountry, url, file }
+
+class CamSource {
+  CamSource({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.url = '',
+    this.iso = '',
+    this.enabled = true,
+    this.lonFirst = false,
+    this.defaultKind = HazardKind.camera,
+    this.updated,
+    this.count = 0,
+    this.error,
+    this.auto = true,
+  });
+
+  final String id;
+  String name;
+  final SrcType type;
+  String url;
+  String iso;
+  bool enabled;
+  bool lonFirst;
+  HazardKind defaultKind;
+  DateTime? updated;
+  int count;
+  String? error;
+  bool auto;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'type': type.index,
+        'url': url,
+        'iso': iso,
+        'enabled': enabled,
+        'lonFirst': lonFirst,
+        'kind': defaultKind.index,
+        'updated': updated?.toIso8601String(),
+        'count': count,
+        'error': error,
+        'auto': auto,
+      };
+
+  factory CamSource.fromJson(Map<String, dynamic> j) => CamSource(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        type: SrcType.values[j['type'] as int],
+        url: (j['url'] as String?) ?? '',
+        iso: (j['iso'] as String?) ?? '',
+        enabled: (j['enabled'] as bool?) ?? true,
+        lonFirst: (j['lonFirst'] as bool?) ?? false,
+        defaultKind: HazardKind.values[(j['kind'] as int?) ?? 0],
+        updated: j['updated'] == null
+            ? null
+            : DateTime.tryParse(j['updated'] as String),
+        count: (j['count'] as int?) ?? 0,
+        error: j['error'] as String?,
+        auto: (j['auto'] as bool?) ?? true,
+      );
+}
+
+/// Все источники камер: хранение на диске, обновление из сети, объединение.
+class CameraStore extends ChangeNotifier {
+  CameraStore(this.prefs);
+  final SharedPreferences prefs;
+
+  late Directory _dir;
+  List<CamSource> sources = [];
+  final Map<String, List<Hazard>> _data = {};
+  List<Hazard> all = [];
+  final Set<String> busy = {};
+  final Map<String, DateTime> _lastTry = {};
+  final Set<String> _autoTried = {};
+
+  double? lastLat, lastLon;
+  double? _nearLat, _nearLon;
+
+  Future<void> init() async {
+    _dir = await getApplicationSupportDirectory();
+    final s = prefs.getString('cam_sources');
+    if (s != null) {
+      try {
+        sources = (jsonDecode(s) as List)
+            .map((e) => CamSource.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {}
+    }
+    if (!sources.any((e) => e.type == SrcType.osmNear)) {
+      sources.insert(
+          0,
+          CamSource(
+              id: 'osm_near',
+              name: 'OpenStreetMap рядом',
+              type: SrcType.osmNear));
+    }
+    _nearLat = prefs.getDouble('near_lat');
+    _nearLon = prefs.getDouble('near_lon');
+    for (final src in sources) {
+      await _load(src);
+    }
+    _rebuild();
+  }
+
+  File _file(String id) => File('${_dir.path}/cams_$id.json');
+
+  Future<void> _load(CamSource s) async {
+    try {
+      final f = _file(s.id);
+      if (!await f.exists()) return;
+      final list = jsonDecode(await f.readAsString()) as List;
+      _data[s.id] =
+          list.map((e) => Hazard.fromJson(e as Map<String, dynamic>)).toList();
+      s.count = _data[s.id]!.length;
+    } catch (_) {}
+  }
+
+  Future<void> _save(String id) async {
+    try {
+      final list = (_data[id] ?? []).map((h) => h.toJson()).toList();
+      await _file(id).writeAsString(jsonEncode(list));
+    } catch (_) {}
+  }
+
+  Future<void> _persist() async {
+    await prefs.setString(
+        'cam_sources', jsonEncode(sources.map((s) => s.toJson()).toList()));
+  }
+
+  void _rebuild() {
+    final seen = <String>{};
+    final out = <Hazard>[];
+    for (final s in sources) {
+      if (!s.enabled) continue;
+      for (final h in _data[s.id] ?? const <Hazard>[]) {
+        // одна и та же камера из двух источников считается один раз
+        final key =
+            '${(h.lat * 3000).round()}_${(h.lon * 3000).round()}_${h.kind == HazardKind.police ? 'p' : 'c'}';
+        if (seen.add(key)) out.add(h);
+      }
+    }
+    all = out;
+    notifyListeners();
+  }
+
+  // ---- управление списком ----------------------------------------------
+
+  Future<void> addSource(CamSource s) async {
+    sources.add(s);
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> removeSource(CamSource s) async {
+    sources.remove(s);
+    _data.remove(s.id);
+    try {
+      await _file(s.id).delete();
+    } catch (_) {}
+    await _persist();
+    _rebuild();
+  }
+
+  Future<void> setEnabled(CamSource s, bool v) async {
+    s.enabled = v;
+    await _persist();
+    _rebuild();
+  }
+
+  Future<void> saveEdits() async {
+    await _persist();
+    notifyListeners();
+  }
+
+  // ---- загрузка ----------------------------------------------------------
+
+  /// Загружает/обновляет источник. Ошибка попадает в s.error.
+  Future<void> update(CamSource s, {double? lat, double? lon, int radiusKm = 6}) async {
+    if (busy.contains(s.id) || s.type == SrcType.file) return;
+    busy.add(s.id);
+    notifyListeners();
+    try {
+      List<Hazard> list;
+      switch (s.type) {
+        case SrcType.osmNear:
+          final la = lat ?? lastLat;
+          final lo = lon ?? lastLon;
+          if (la == null || lo == null) throw 'нет GPS, подожди первую точку';
+          list = await Overpass.around(la, lo, radiusKm * 1000, s.id);
+          _nearLat = la;
+          _nearLon = lo;
+          await prefs.setDouble('near_lat', la);
+          await prefs.setDouble('near_lon', lo);
+        case SrcType.osmCountry:
+          list = await Overpass.country(s.iso, s.id);
+        case SrcType.url:
+          final r = await http
+              .get(Uri.parse(s.url), headers: {'User-Agent': kUserAgent})
+              .timeout(const Duration(seconds: 90));
+          if (r.statusCode != 200) throw 'HTTP ${r.statusCode}';
+          if (r.bodyBytes.length > 40 * 1024 * 1024) throw 'файл больше 40 МБ';
+          list = parseCameras(utf8.decode(r.bodyBytes, allowMalformed: true),
+              sourceId: s.id, defaultKind: s.defaultKind, lonFirst: s.lonFirst);
+          if (list.isEmpty) throw 'в файле нет точек (проверь формат)';
+        case SrcType.file:
+          return;
+      }
+      _data[s.id] = list;
+      await _save(s.id);
+      s.count = list.length;
+      s.updated = DateTime.now();
+      s.error = null;
+      await _persist();
+      _rebuild();
+    } catch (e) {
+      final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
+      s.error = t.length > 200 ? t.substring(0, 200) : t;
+      await _persist();
+    } finally {
+      busy.remove(s.id);
+      notifyListeners();
+    }
+  }
+
+  /// Импорт из файла: разбираем сразу, возвращаем ошибку или null.
+  Future<String?> addFile(CamSource s, Uint8List bytes) async {
+    try {
+      final list = parseCameras(utf8.decode(bytes, allowMalformed: true),
+          sourceId: s.id, defaultKind: s.defaultKind, lonFirst: s.lonFirst);
+      if (list.isEmpty) return 'в файле нет точек (проверь формат)';
+      _data[s.id] = list;
+      await _save(s.id);
+      s.count = list.length;
+      s.updated = DateTime.now();
+      sources.add(s);
+      await _persist();
+      _rebuild();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<void> updateAll({int radiusKm = 6}) async {
+    await Future.wait([
+      for (final s in List<CamSource>.from(sources))
+        if (s.enabled) update(s, radiusKm: radiusKm),
+    ]);
+  }
+
+  /// Вызывается при движении: подгружает «рядом» и обновляет устаревшие источники.
+  void autoTick(double lat, double lon, {required int days, required int radiusKm}) {
+    lastLat = lat;
+    lastLon = lon;
+    final now = DateTime.now();
+    for (final s in List<CamSource>.from(sources)) {
+      if (!s.enabled || busy.contains(s.id)) continue;
+      if (now.difference(_lastTry[s.id] ?? DateTime.fromMillisecondsSinceEpoch(0)).inSeconds < 30) {
+        continue;
+      }
+      var due = false;
+      switch (s.type) {
+        case SrcType.osmNear:
+          due = _nearLat == null ||
+              (_data[s.id] ?? const <Hazard>[]).isEmpty ||
+              distanceM(_nearLat!, _nearLon!, lat, lon) > radiusKm * 1000 * 0.6;
+        case SrcType.osmCountry:
+        case SrcType.url:
+          due = s.auto &&
+              days > 0 &&
+              !_autoTried.contains(s.id) &&
+              s.updated != null &&
+              now.difference(s.updated!).inDays >= days;
+        case SrcType.file:
+          due = false;
+      }
+      if (due) {
+        _lastTry[s.id] = now;
+        _autoTried.add(s.id);
+        unawaited(update(s, lat: lat, lon: lon, radiusKm: radiusKm));
+      }
+    }
+  }
+
+  bool get anyError => sources.any((s) => s.enabled && s.error != null);
+}

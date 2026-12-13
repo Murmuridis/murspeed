@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-enum HazardKind { camera, redLight, police }
+enum HazardKind { camera, redLight, police, average }
 
 class Hazard {
   Hazard({
@@ -20,7 +20,7 @@ class Hazard {
   final HazardKind kind;
   final String label;
 
-  /// 'osm' или 'waze'
+  /// id источника
   final String source;
   final int? maxspeed;
 

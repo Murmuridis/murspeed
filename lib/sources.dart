@@ -1,161 +1,144 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'parsers.dart';
 
-const _ua = 'MurSpeed/1.0 (personal Android app)';
+const kUserAgent = 'MurSpeed/1.1 (personal Android app)';
 
-// ---------------------------------------------------------------------------
-// OpenStreetMap: стационарные камеры и ограничение скорости (Overpass API)
-// ---------------------------------------------------------------------------
-class OsmSource {
-  static const _endpoints = [
+/// Запросы к Overpass API (данные OpenStreetMap). Если один сервер недоступен
+/// или отвечает ошибкой, пробуется следующий.
+class Overpass {
+  static const endpoints = [
     'https://overpass.private.coffee/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
     'https://overpass-api.de/api/interpreter',
     'https://overpass.openstreetmap.fr/api/interpreter',
   ];
-  static const _radius = 6000; // м
-  static const _refreshAfter = 4000.0; // м от центра прошлой загрузки
 
-  List<Hazard> items = [];
-  double? _cLat, _cLon;
-  bool _busy = false;
-  DateTime _lastTry = DateTime.fromMillisecondsSinceEpoch(0);
-  String status = 'OSM: ждёт GPS';
+  static Future<Map<String, dynamic>> run(String query,
+      {int timeoutSec = 30}) async {
+    String? lastMsg;
+    for (final url in endpoints) {
+      try {
+        final r = await http
+            .post(Uri.parse(url),
+                headers: {'User-Agent': kUserAgent}, body: {'data': query})
+            .timeout(Duration(seconds: timeoutSec));
+        if (r.statusCode != 200) {
+          lastMsg = 'HTTP ${r.statusCode}';
+          continue;
+        }
+        final t = utf8.decode(r.bodyBytes);
+        final head = t.trimLeft();
+        if (!head.startsWith('{')) {
+          lastMsg = _htmlError(head);
+          continue;
+        }
+        final j = jsonDecode(t) as Map<String, dynamic>;
+        final els = (j['elements'] as List?) ?? [];
+        final remark = j['remark']?.toString();
+        if (els.isEmpty && remark != null) {
+          lastMsg = remark;
+          continue;
+        }
+        return j;
+      } catch (e) {
+        lastMsg = e.toString();
+      }
+    }
+    throw lastMsg ?? 'нет связи';
+  }
 
-  // ограничение скорости
+  static String _htmlError(String head) {
+    final text = head
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final i = text.indexOf('Error');
+    final msg = i >= 0 ? text.substring(i) : text;
+    return msg.length > 160 ? msg.substring(0, 160) : msg;
+  }
+
+  static String cameraQuery(String selector,
+          {String prefix = '', int timeout = 25}) =>
+      '[out:json][timeout:$timeout];$prefix('
+      'node["highway"="speed_camera"]$selector;'
+      'node["enforcement"~"^(maxspeed|average_speed|traffic_signals)\$"]$selector;'
+      ');out body;';
+
+  static Future<List<Hazard>> around(
+      double lat, double lon, int radiusM, String sid) async {
+    final j = await run(cameraQuery('(around:$radiusM,$lat,$lon)'));
+    return _fromElements(j, sid);
+  }
+
+  static Future<List<Hazard>> country(String iso, String sid) async {
+    final code = iso.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
+    final j = await run(
+        cameraQuery('(area.a)',
+            prefix: 'area["ISO3166-1"="$code"]["admin_level"="2"]->.a;',
+            timeout: 180),
+        timeoutSec: 200);
+    return _fromElements(j, sid);
+  }
+
+  static List<Hazard> _fromElements(Map<String, dynamic> j, String sid) {
+    final out = <Hazard>[];
+    for (final e in (j['elements'] as List? ?? [])) {
+      if (e is! Map || e['type'] != 'node') continue;
+      final tags = (e['tags'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{};
+      final h = hazardFromTags(
+          '$sid:${e['id']}',
+          (e['lat'] as num).toDouble(),
+          (e['lon'] as num).toDouble(),
+          tags,
+          HazardKind.camera,
+          sid);
+      if (h != null) out.add(h);
+    }
+    return out;
+  }
+}
+
+/// Ограничение скорости на текущей дороге (OSM, тег maxspeed).
+class SpeedLimitSource {
   int? limit;
-  DateTime _limitAt = DateTime.fromMillisecondsSinceEpoch(0);
-  double? _limLat, _limLon;
-  bool _limBusy = false;
+  DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _hit = DateTime.fromMillisecondsSinceEpoch(0);
+  double? _lat, _lon;
+  bool _busy = false;
 
-  Future<void> loadCache(SharedPreferences p) async {
-    final s = p.getString('osm_cache');
-    if (s == null) return;
-    try {
-      final j = jsonDecode(s) as Map<String, dynamic>;
-      _cLat = (j['lat'] as num).toDouble();
-      _cLon = (j['lon'] as num).toDouble();
-      items = (j['items'] as List)
-          .map((e) => Hazard.fromJson(e as Map<String, dynamic>))
-          .toList();
-      status = 'OSM: ${items.length} (кэш)';
-    } catch (_) {}
-  }
-
-  /// Возвращает true, если список камер обновился.
-  Future<bool> maybeRefresh(double lat, double lon, SharedPreferences p) async {
-    if (_busy) return false;
-    if (_cLat != null &&
-        distanceM(_cLat!, _cLon!, lat, lon) < _refreshAfter) {
-      return false;
-    }
-    if (DateTime.now().difference(_lastTry).inSeconds < 30) return false;
-    _busy = true;
-    _lastTry = DateTime.now();
-    status = 'OSM: загружаю камеры…';
-    try {
-      final q = '[out:json][timeout:25];('
-          'node["highway"="speed_camera"](around:$_radius,$lat,$lon);'
-          'node["enforcement"~"^(maxspeed|average_speed|traffic_signals)\$"](around:$_radius,$lat,$lon);'
-          ');out body;';
-      final body = await _overpass(q);
-      if (body == null) {
-        status = 'OSM: нет связи${items.isEmpty ? '' : ' (кэш ${items.length})'}';
-        return false;
-      }
-      final head = body.trimLeft();
-      if (!head.startsWith('{')) {
-        final text = head
-            .replaceAll(RegExp(r'<[^>]*>'), ' ')
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
-        final i = text.indexOf('Error');
-        final msg = i >= 0 ? text.substring(i) : text;
-        status = 'OSM: ${msg.length > 160 ? msg.substring(0, 160) : msg}';
-        return false;
-      }
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
-      final remark = decoded['remark']?.toString();
-      final els = (decoded['elements'] as List?) ?? [];
-      if (els.isEmpty && remark != null) {
-        final r = remark.length > 70 ? remark.substring(0, 70) : remark;
-        status = 'OSM: сервер: $r';
-        return false;
-      }
-      final out = <Hazard>[];
-      final seen = <String>{};
-      for (final e in els) {
-        final m = e as Map<String, dynamic>;
-        if (m['type'] != 'node') continue;
-        final tags = (m['tags'] as Map?)?.cast<String, dynamic>() ?? {};
-        final id = 'osm${m['id']}';
-        if (!seen.add(id)) continue;
-        final enf = tags['enforcement']?.toString();
-        final red = enf == 'traffic_signals';
-        out.add(Hazard(
-          id: id,
-          lat: (m['lat'] as num).toDouble(),
-          lon: (m['lon'] as num).toDouble(),
-          kind: red ? HazardKind.redLight : HazardKind.camera,
-          label: red ? 'Камера на светофоре' : 'Камера скорости',
-          source: 'osm',
-          maxspeed: _parseSpeed(tags['maxspeed']?.toString()),
-          direction: _parseDir(
-              (tags['direction'] ?? tags['camera:direction'])?.toString()),
-        ));
-      }
-      items = out;
-      _cLat = lat;
-      _cLon = lon;
-      status = 'OSM: ${items.length}';
-      await p.setString(
-          'osm_cache',
-          jsonEncode({
-            'lat': lat,
-            'lon': lon,
-            'items': items.map((h) => h.toJson()).toList(),
-          }));
-      return true;
-    } catch (e) {
-      final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
-      status = 'OSM: ошибка ${t.length > 80 ? t.substring(0, 80) : t}';
-      return false;
-    } finally {
-      _busy = false;
-    }
-  }
-
-  /// Ограничение скорости на текущей дороге. Возвращает true, если значение изменилось.
+  /// true, если значение изменилось
   Future<bool> maybeLimit(double lat, double lon) async {
-    if (_limBusy) return false;
+    if (_busy) return false;
     final now = DateTime.now();
-    final moved = _limLat == null
-        ? 1e9
-        : distanceM(_limLat!, _limLon!, lat, lon);
-    if (now.difference(_limitAt).inSeconds < 15 || moved < 100) return false;
-    _limBusy = true;
-    _limitAt = now;
-    _limLat = lat;
-    _limLon = lon;
+    final moved =
+        _lat == null ? 1e9 : distanceM(_lat!, _lon!, lat, lon);
+    if (now.difference(_at).inSeconds < 15 || moved < 100) return false;
+    _busy = true;
+    _at = now;
+    _lat = lat;
+    _lon = lon;
     try {
-      final q = '[out:json][timeout:10];'
-          'way(around:25,$lat,$lon)["highway"]["maxspeed"];out tags 5;';
-      final body = await _overpass(q);
-      if (body == null) return false;
-      final els = (jsonDecode(body)['elements'] as List?) ?? [];
+      final j = await Overpass.run(
+          '[out:json][timeout:10];'
+          'way(around:25,$lat,$lon)["highway"]["maxspeed"];out tags 5;',
+          timeoutSec: 12);
       int? found;
-      for (final e in els) {
-        final tags = ((e as Map)['tags'] as Map?)?.cast<String, dynamic>();
-        final v = _parseSpeed(tags?['maxspeed']?.toString());
+      for (final e in (j['elements'] as List? ?? [])) {
+        final tags = (e as Map)['tags'] as Map?;
+        final v = parseSpeed(tags?['maxspeed']?.toString());
         if (v != null) {
           found = v;
           break;
         }
+      }
+      if (found != null) _hit = now;
+      if (found == null && limit != null && now.difference(_hit).inSeconds < 60) {
+        return false;
       }
       if (found != limit) {
         limit = found;
@@ -165,46 +148,7 @@ class OsmSource {
     } catch (_) {
       return false;
     } finally {
-      _limBusy = false;
+      _busy = false;
     }
-  }
-
-  Future<String?> _overpass(String query) async {
-    String? lastBad;
-    for (final url in _endpoints) {
-      try {
-        final r = await http
-            .post(Uri.parse(url),
-                headers: {'User-Agent': _ua},
-                body: {'data': query})
-            .timeout(const Duration(seconds: 30));
-        if (r.statusCode == 200) {
-          final t = utf8.decode(r.bodyBytes);
-          if (t.trimLeft().startsWith('{')) {
-            // сервер иногда отвечает JSON с пустым списком и текстом ошибки
-            final j = jsonDecode(t);
-            final empty = j is Map && ((j['elements'] as List?)?.isEmpty ?? true);
-            if (!(empty && j['remark'] != null)) return t;
-          }
-          lastBad = t;
-        }
-      } catch (_) {}
-    }
-    return lastBad;
-  }
-
-  static int? _parseSpeed(String? s) {
-    if (s == null) return null;
-    final m = RegExp(r'^\s*(\d{2,3})\s*(mph)?').firstMatch(s);
-    if (m == null) return null;
-    final v = int.parse(m.group(1)!);
-    return m.group(2) != null ? (v * 1.609).round() : v;
-  }
-
-  static double? _parseDir(String? s) {
-    if (s == null) return null;
-    final v = double.tryParse(s.trim());
-    if (v == null || v < 0 || v > 360) return null;
-    return v;
   }
 }

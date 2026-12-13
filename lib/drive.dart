@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'alerts.dart';
+import 'camera_store.dart';
 import 'models.dart';
 import 'settings.dart';
 import 'sources.dart';
@@ -21,10 +22,11 @@ class Blip {
 }
 
 class DriveController extends ChangeNotifier {
-  DriveController(this.settings, this.osm, this.alerts);
+  DriveController(this.settings, this.store, this.limits, this.alerts);
 
   final Settings settings;
-  final OsmSource osm;
+  final CameraStore store;
+  final SpeedLimitSource limits;
   final AlertService alerts;
 
   double speedKmh = 0;
@@ -33,16 +35,45 @@ class DriveController extends ChangeNotifier {
   Hazard? target;
   double? targetDist;
   double warnDist = 500;
-  final double radarRange = 1500;
   List<Blip> blips = [];
+  bool muted = false;
   String gpsStatus = 'GPS: ищу…';
   String? fatal;
 
+  // поездка
+  double tripKm = 0;
+  double tripMax = 0;
+  double _movingSec = 0;
+  Position? _last;
+  double get tripAvg => _movingSec > 0 ? tripKm / (_movingSec / 3600) : 0;
+
   StreamSubscription<Position>? _sub;
   final Set<String> _warned = {};
+  DateTime _lastOver = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastHaz = DateTime.fromMillisecondsSinceEpoch(0);
 
-  int? get limit => osm.limit;
-  bool get overLimit => limit != null && speedKmh > limit! + 2;
+  double get radarRange => settings.radarRange.toDouble();
+  int? get limit => limits.limit;
+
+  bool get overLimit {
+    final l = limit;
+    final byRoad = l != null && speedKmh > l + settings.tolerance;
+    final cl = settings.customLimit;
+    final byCustom = cl > 0 && speedKmh > cl;
+    return byRoad || byCustom;
+  }
+
+  void toggleMute() {
+    muted = !muted;
+    notifyListeners();
+  }
+
+  void resetTrip() {
+    tripKm = 0;
+    tripMax = 0;
+    _movingSec = 0;
+    notifyListeners();
+  }
 
   Future<void> start() async {
     var perm = await Geolocator.checkPermission();
@@ -61,7 +92,7 @@ class DriveController extends ChangeNotifier {
       return;
     }
 
-    final settingsAndroid = AndroidSettings(
+    final android = AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
       distanceFilter: 0,
       intervalDuration: const Duration(seconds: 1),
@@ -71,16 +102,14 @@ class DriveController extends ChangeNotifier {
         enableWakeLock: true,
       ),
     );
-    _sub = Geolocator.getPositionStream(locationSettings: settingsAndroid)
+    _sub = Geolocator.getPositionStream(locationSettings: android)
         .listen(_onPosition, onError: (e) {
       gpsStatus = 'GPS: ошибка';
       notifyListeners();
     });
-
   }
 
   void _onPosition(Position p) {
-    pos = p;
     final v = p.speed.isNaN || p.speed < 0 ? 0.0 : p.speed;
     speedKmh = v * 3.6 < 2 ? 0.0 : v * 3.6;
     if (speedKmh >= 8 && p.heading >= 0 && !p.heading.isNaN) {
@@ -90,52 +119,65 @@ class DriveController extends ChangeNotifier {
         ? 'GPS: слабый (±${p.accuracy.round()} м)'
         : 'GPS: ок';
 
-    osm.maybeRefresh(p.latitude, p.longitude, settings.prefs).then((changed) {
-      if (changed) notifyListeners();
-    });
-    osm.maybeLimit(p.latitude, p.longitude).then((changed) {
+    // статистика поездки
+    final last = _last;
+    if (last != null && p.accuracy < 40 && speedKmh >= 3) {
+      final d = distanceM(last.latitude, last.longitude, p.latitude, p.longitude);
+      final dt = p.timestamp.difference(last.timestamp).inMilliseconds / 1000.0;
+      if (d < 200 && dt > 0) {
+        tripKm += d / 1000;
+        _movingSec += math.min(dt, 5.0);
+      }
+    }
+    if (speedKmh > tripMax) tripMax = speedKmh;
+    _last = p;
+    pos = p;
+
+    store.autoTick(p.latitude, p.longitude,
+        days: settings.autoUpdateDays, radiusKm: settings.nearRadiusKm);
+    limits.maybeLimit(p.latitude, p.longitude).then((changed) {
       if (changed) notifyListeners();
     });
 
     _evaluate(p);
     _updateBlips(p);
+    _overspeed();
     notifyListeners();
   }
 
-  List<Hazard> _all() => osm.items;
-
-  void _updateBlips(Position p) {
-    final hd = heading ?? 0;
-    final out = <Blip>[];
-    for (final h in _all()) {
-      final dist = distanceM(p.latitude, p.longitude, h.lat, h.lon);
-      if (dist > radarRange) continue;
-      out.add(Blip(h, dist, bearingDeg(p.latitude, p.longitude, h.lat, h.lon) - hd));
-    }
-    blips = out;
+  bool _near(Hazard h, Position p, double meters) {
+    final dLat = meters / 111000.0;
+    if ((h.lat - p.latitude).abs() > dLat) return false;
+    final cosLat = math.max(0.2, math.cos(p.latitude * math.pi / 180));
+    return (h.lon - p.longitude).abs() <= dLat / cosLat;
   }
 
   void _evaluate(Position p) {
     final v = p.speed.isNaN ? 0.0 : math.max(0.0, p.speed);
-    warnDist = math.min(1500.0,
-        math.max(settings.warnMeters.toDouble(), v * 14));
+    warnDist = math.min(
+        2000.0, math.max(settings.warnMeters.toDouble(), v * settings.warnSeconds));
 
     Hazard? best;
     var bestD = double.infinity;
-    final canJudgeDirection = speedKmh >= 8 && heading != null;
+    final moving = speedKmh >= 8;
+    final canJudge = moving && heading != null;
 
-    for (final h in _all()) {
+    for (final h in store.all) {
+      if (!settings.kindOn(h.kind)) continue;
+      if (!_near(h, p, warnDist * 1.6)) continue;
       final d = distanceM(p.latitude, p.longitude, h.lat, h.lon);
       if (d > warnDist * 1.6) {
         _warned.remove(h.id);
         continue;
       }
       if (d > warnDist) continue;
-      if (!canJudgeDirection) continue; // стоим — не предупреждаем
-      final brg = bearingDeg(p.latitude, p.longitude, h.lat, h.lon);
-      if (angleDiff(brg, heading!) > 50) continue; // не по ходу движения
-      if (h.direction != null && angleDiff(heading!, h.direction!) > 100) {
-        continue; // камера смотрит в другую сторону
+      if (!moving) continue; // стоим — не предупреждаем
+      if (settings.directionOnly && canJudge) {
+        final brg = bearingDeg(p.latitude, p.longitude, h.lat, h.lon);
+        if (angleDiff(brg, heading!) > 50) continue; // не по ходу движения
+        if (h.direction != null && angleDiff(heading!, h.direction!) > 100) {
+          continue; // камера смотрит в другую сторону
+        }
       }
       if (d < bestD) {
         bestD = d;
@@ -148,37 +190,43 @@ class DriveController extends ChangeNotifier {
 
     if (best != null && !_warned.contains(best.id) && speedKmh >= 10) {
       _warned.add(best.id);
-      alerts.warn(_phrase(best, bestD));
+      if (!muted) {
+        _lastHaz = DateTime.now();
+        final lim = best.maxspeed ?? limit;
+        alerts.warn(Phrases.hazard(settings, best, bestD,
+            limit: best.maxspeed,
+            slow: lim != null && speedKmh > lim + 3));
+      }
     }
+  }
+
+  void _updateBlips(Position p) {
+    final hd = heading ?? 0;
+    final range = radarRange;
+    final out = <Blip>[];
+    for (final h in store.all) {
+      if (!settings.kindOn(h.kind)) continue;
+      if (!_near(h, p, range)) continue;
+      final dist = distanceM(p.latitude, p.longitude, h.lat, h.lon);
+      if (dist > range) continue;
+      out.add(Blip(h, dist, bearingDeg(p.latitude, p.longitude, h.lat, h.lon) - hd));
+    }
+    blips = out;
+  }
+
+  void _overspeed() {
+    if (!settings.overspeedAlert || muted || !overLimit) return;
+    final now = DateTime.now();
+    if (now.difference(_lastOver).inSeconds < 12) return;
+    if (now.difference(_lastHaz).inSeconds < 8) return;
+    _lastOver = now;
+    alerts.warn(Phrases.over(settings.lang));
   }
 
   String labelOf(Hazard h) =>
       settings.franceMode ? 'Зона опасности' : h.label;
 
-  String _phrase(Hazard h, double d) {
-    final m = math.max(50, (d / 50).round() * 50);
-    final what = settings.franceMode
-        ? 'Зона опасности'
-        : switch (h.kind) {
-            HazardKind.police => 'Впереди полиция',
-            HazardKind.redLight => 'Камера на светофоре',
-            HazardKind.camera => 'Камера',
-          };
-    var s = '$what через $m метров';
-    final lim = h.maxspeed;
-    if (lim != null) {
-      s += ', ограничение $lim';
-      if (speedKmh > lim + 3) s += ', снизьте скорость';
-    } else if (overLimit) {
-      s += ', вы превышаете скорость';
-    }
-    return s;
-  }
-
-  Future<void> testAlert() =>
-      alerts.warn(settings.franceMode
-          ? 'Зона опасности через 400 метров'
-          : 'Камера через 400 метров, ограничение 50');
+  Future<void> testAlert() => alerts.warn(Phrases.test(settings));
 
   @override
   void dispose() {

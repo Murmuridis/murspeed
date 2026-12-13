@@ -5,16 +5,101 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import 'models.dart';
 import 'settings.dart';
 
-/// Голос + двойной сигнал. Музыка и навигатор приглушаются на время оповещения.
+const ttsCodes = {
+  'ru': 'ru-RU',
+  'en': 'en-US',
+  'nl': 'nl-NL',
+  'fr': 'fr-FR',
+};
+
+/// Тексты голосовых оповещений на четырёх языках.
+class Phrases {
+  static const _danger = {
+    'ru': 'Зона опасности',
+    'en': 'Danger zone',
+    'nl': 'Gevarenzone',
+    'fr': 'Zone de danger',
+  };
+
+  static const _kind = {
+    'ru': {
+      HazardKind.camera: 'Камера',
+      HazardKind.redLight: 'Камера на светофоре',
+      HazardKind.average: 'Контроль средней скорости',
+      HazardKind.police: 'Впереди полиция',
+    },
+    'en': {
+      HazardKind.camera: 'Speed camera',
+      HazardKind.redLight: 'Red light camera',
+      HazardKind.average: 'Average speed check',
+      HazardKind.police: 'Police ahead',
+    },
+    'nl': {
+      HazardKind.camera: 'Flitser',
+      HazardKind.redLight: 'Roodlichtcamera',
+      HazardKind.average: 'Trajectcontrole',
+      HazardKind.police: 'Politie voor je',
+    },
+    'fr': {
+      HazardKind.camera: 'Zone de danger',
+      HazardKind.redLight: 'Zone de danger',
+      HazardKind.average: 'Zone de danger',
+      HazardKind.police: 'Zone de danger',
+    },
+  };
+
+  static String _in(String l, String what, int m) => switch (l) {
+        'en' => '$what in $m meters',
+        'nl' => '$what over $m meter',
+        'fr' => '$what dans $m mètres',
+        _ => '$what через $m метров',
+      };
+
+  static String _lim(String l, int lim, bool slow) => switch (l) {
+        'en' => ', limit $lim${slow ? ', slow down' : ''}',
+        'nl' => ', limiet $lim${slow ? ', rem af' : ''}',
+        'fr' => ', limite $lim${slow ? ', ralentissez' : ''}',
+        _ => ', ограничение $lim${slow ? ', снизьте скорость' : ''}',
+      };
+
+  static String hazard(Settings s, Hazard h, double dist,
+      {int? limit, bool slow = false}) {
+    final l = _kind.containsKey(s.lang) ? s.lang : 'ru';
+    final what = s.franceMode ? _danger[l]! : _kind[l]![h.kind]!;
+    final m = math.max(50, (dist / 50).round() * 50);
+    var t = _in(l, what, m);
+    if (limit != null) t += _lim(l, limit, slow);
+    return t;
+  }
+
+  static String over(String l) => switch (l) {
+        'en' => 'Speed limit exceeded',
+        'nl' => 'Je rijdt te snel',
+        'fr' => 'Vitesse excessive',
+        _ => 'Превышение скорости',
+      };
+
+  static String test(Settings s) {
+    final l = _kind.containsKey(s.lang) ? s.lang : 'ru';
+    final what = s.franceMode ? _danger[l]! : _kind[l]![HazardKind.camera]!;
+    return _in(l, what, 400) + _lim(l, 50, false);
+  }
+}
+
+/// Голос + двойной сигнал + вибрация. Музыка и навигатор приглушаются.
 class AlertService {
-  AlertService(this.settings);
+  AlertService(this.settings) {
+    settings.addListener(_langChanged);
+  }
   final Settings settings;
 
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
   late final Uint8List _beep = _buildBeep();
+  String _lang = '';
 
   Future<void> init() async {
     try {
@@ -27,16 +112,27 @@ class AlertService {
       ));
     } catch (_) {}
     try {
-      await _tts.setLanguage('ru-RU');
       await _tts.setSpeechRate(0.5);
       await _tts.setVolume(1.0);
       await _tts.awaitSpeakCompletion(true);
       await _tts.setAudioAttributesForNavigation();
     } catch (_) {}
+    await _applyLang();
+  }
+
+  void _langChanged() {
+    if (settings.lang != _lang) _applyLang();
+  }
+
+  Future<void> _applyLang() async {
+    _lang = settings.lang;
+    try {
+      await _tts.setLanguage(ttsCodes[_lang] ?? 'ru-RU');
+    } catch (_) {}
   }
 
   Future<void> warn(String phrase) async {
-    HapticFeedback.heavyImpact();
+    if (settings.vibration) HapticFeedback.heavyImpact();
     if (settings.beep) {
       try {
         await _player.play(BytesSource(_beep, mimeType: 'audio/wav'));
@@ -52,6 +148,7 @@ class AlertService {
   }
 
   void dispose() {
+    settings.removeListener(_langChanged);
     _player.dispose();
     _tts.stop();
   }
@@ -90,7 +187,6 @@ class AlertService {
       final inSecond = i >= tone + gap;
       if (inFirst || inSecond) {
         final k = inFirst ? i : i - tone - gap;
-        // плавное нарастание/затухание, чтобы не щёлкало
         final env = math.min(1.0, math.min(k, tone - k) / 200.0);
         v = math.sin(2 * math.pi * 1000 * k / rate) * 0.9 * env;
       }

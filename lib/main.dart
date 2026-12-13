@@ -6,8 +6,10 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'alerts.dart';
+import 'camera_store.dart';
 import 'drive.dart';
 import 'models.dart';
+import 'pages.dart';
 import 'settings.dart';
 import 'sources.dart';
 import 'widgets.dart';
@@ -18,18 +20,23 @@ Future<void> main() async {
   await WakelockPlus.enable();
   final settings = Settings();
   await settings.load();
-  final osm = OsmSource();
-  await osm.loadCache(settings.prefs);
+  final store = CameraStore(settings.prefs);
+  await store.init();
   final alerts = AlertService(settings);
   await alerts.init();
-  final ctrl = DriveController(settings, osm, alerts);
-  runApp(MurSpeedApp(ctrl: ctrl, settings: settings));
+  final ctrl = DriveController(settings, store, SpeedLimitSource(), alerts);
+  runApp(MurSpeedApp(ctrl: ctrl, settings: settings, store: store));
 }
 
 class MurSpeedApp extends StatelessWidget {
-  const MurSpeedApp({super.key, required this.ctrl, required this.settings});
+  const MurSpeedApp(
+      {super.key,
+      required this.ctrl,
+      required this.settings,
+      required this.store});
   final DriveController ctrl;
   final Settings settings;
+  final CameraStore store;
 
   @override
   Widget build(BuildContext context) {
@@ -39,15 +46,20 @@ class MurSpeedApp extends StatelessWidget {
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: Colors.black,
       ),
-      home: DriveScreen(ctrl: ctrl, settings: settings),
+      home: DriveScreen(ctrl: ctrl, settings: settings, store: store),
     );
   }
 }
 
 class DriveScreen extends StatefulWidget {
-  const DriveScreen({super.key, required this.ctrl, required this.settings});
+  const DriveScreen(
+      {super.key,
+      required this.ctrl,
+      required this.settings,
+      required this.store});
   final DriveController ctrl;
   final Settings settings;
+  final CameraStore store;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -67,12 +79,25 @@ class _DriveScreenState extends State<DriveScreen> {
   }
 
   void _openSettings() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF14181C),
-      isScrollControlled: true,
-      builder: (_) => SettingsSheet(ctrl: widget.ctrl, settings: widget.settings),
-    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SettingsPage(
+          ctrl: widget.ctrl, settings: widget.settings, store: widget.store),
+    ));
+  }
+
+  void _openSources() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SourcesPage(store: widget.store, settings: widget.settings),
+    ));
+  }
+
+  Widget _hud(Widget child) {
+    final m = switch (widget.settings.hud) {
+      1 => Matrix4.diagonal3Values(-1, 1, 1),
+      2 => Matrix4.diagonal3Values(1, -1, 1),
+      _ => Matrix4.identity(),
+    };
+    return Transform(alignment: Alignment.center, transform: m, child: child);
   }
 
   @override
@@ -80,7 +105,8 @@ class _DriveScreenState extends State<DriveScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([widget.ctrl, widget.settings]),
+          listenable:
+              Listenable.merge([widget.ctrl, widget.settings, widget.store]),
           builder: (context, _) {
             final c = widget.ctrl;
             if (c.fatal != null) {
@@ -111,7 +137,7 @@ class _DriveScreenState extends State<DriveScreen> {
                   _statusRow(c),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: landscape
+                    child: _hud(landscape
                         ? Row(children: [
                             Expanded(flex: 4, child: speed),
                             const SizedBox(width: 8),
@@ -130,8 +156,9 @@ class _DriveScreenState extends State<DriveScreen> {
                             ),
                             const SizedBox(height: 12),
                             Expanded(flex: 2, child: side),
-                          ]),
+                          ])),
                   ),
+                  if (widget.settings.showTrip) _tripRow(c),
                 ],
               ),
             );
@@ -142,17 +169,28 @@ class _DriveScreenState extends State<DriveScreen> {
   }
 
   Widget _statusRow(DriveController c) {
-    Widget chip(String t) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: Text(t,
-              style: const TextStyle(fontSize: 13, color: Colors.white54)),
+    Widget chip(String t, {Color? color, VoidCallback? onTap}) => Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: GestureDetector(
+            onTap: onTap,
+            child: Text(t,
+                style: TextStyle(fontSize: 13, color: color ?? Colors.white54)),
+          ),
         );
+    final st = widget.store;
+    final loading = st.busy.isNotEmpty;
+    final camText = loading
+        ? 'Камеры: обновляю…'
+        : 'Камеры: ${st.all.length}${st.anyError ? ' ⚠' : ''}';
     return Row(
       children: [
         Expanded(
           child: Wrap(children: [
             chip(c.gpsStatus),
-            chip(c.osm.status),
+            chip(camText,
+                color: st.anyError ? Colors.orangeAccent : null,
+                onTap: _openSources),
+            if (c.muted) const Icon(Icons.volume_off, color: Colors.white54, size: 16),
           ]),
         ),
         IconButton(
@@ -163,57 +201,89 @@ class _DriveScreenState extends State<DriveScreen> {
     );
   }
 
-  Widget _speedBlock(DriveController c) {
-    final lim = c.limit;
-    return Stack(
-      children: [
-        if (widget.settings.analog)
-          SpeedometerView(
-              speed: c.speedKmh, limit: c.limit, over: c.overLimit)
-        else
-        Center(
-          child: FittedBox(
-            fit: BoxFit.contain,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  c.speedKmh.round().toString(),
-                  style: TextStyle(
-                    fontSize: 260,
-                    height: 1.0,
-                    fontWeight: FontWeight.w800,
-                    color: c.overLimit ? const Color(0xFFFF5252) : Colors.white,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const Text('км/ч',
-                    style: TextStyle(fontSize: 56, color: Colors.white60)),
-              ],
-            ),
-          ),
+  Widget _tripRow(DriveController c) {
+    final s = widget.settings;
+    final k = s.mph ? 0.621371 : 1.0;
+    final u = s.mph ? 'ми' : 'км';
+    return GestureDetector(
+      onLongPress: c.resetTrip,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          'Поездка ${(c.tripKm * k).toStringAsFixed(1)} $u · '
+          'макс ${(c.tripMax * k).round()} · средняя ${(c.tripAvg * k).round()}',
+          style: const TextStyle(fontSize: 13, color: Colors.white54),
         ),
-        if (lim != null)
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Container(
-              width: 84,
-              height: 84,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFD32F2F), width: 9),
+      ),
+    );
+  }
+
+  Widget _speedBlock(DriveController c) {
+    final s = widget.settings;
+    final k = s.mph ? 0.621371 : 1.0;
+    final shown = c.speedKmh * k;
+    final lim = c.limit == null ? null : (c.limit! * k).round();
+    final unit = s.mph ? 'mph' : 'км/ч';
+    final color = c.overLimit ? const Color(0xFFFF5252) : themeColor(s.theme);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: c.toggleMute,
+      child: Stack(
+        children: [
+          if (s.analog)
+            SpeedometerView(
+              speed: shown,
+              limit: lim,
+              over: c.overLimit,
+              maxV: s.mph ? 140 : 220,
+              unit: unit,
+            )
+          else
+            Center(
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      shown.round().toString(),
+                      style: TextStyle(
+                        fontSize: 260,
+                        height: 1.0,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(unit,
+                        style: const TextStyle(
+                            fontSize: 56, color: Colors.white60)),
+                  ],
+                ),
               ),
-              child: Text('$lim',
-                  style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800)),
             ),
-          ),
-      ],
+          if (lim != null)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                width: 84,
+                height: 84,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFD32F2F), width: 9),
+                ),
+                child: Text('$lim',
+                    style: const TextStyle(
+                        color: Colors.black,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -232,15 +302,17 @@ class _DriveScreenState extends State<DriveScreen> {
           children: [
             Icon(Icons.check_circle, color: Color(0xFF4CAF50), size: 36),
             SizedBox(width: 12),
-            Text('Впереди чисто',
-                style: TextStyle(fontSize: 26, color: Color(0xFF81C784))),
+            Flexible(
+              child: Text('Впереди чисто',
+                  style: TextStyle(fontSize: 26, color: Color(0xFF81C784))),
+            ),
           ],
         ),
       );
     }
     final frac = (1 - d / c.warnDist).clamp(0.0, 1.0);
-    final police = h.kind == HazardKind.police;
-    final color = police ? const Color(0xFF42A5F5) : const Color(0xFFFFB300);
+    final color = kindColor(h.kind);
+    final mph = widget.settings.mph;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -254,22 +326,23 @@ class _DriveScreenState extends State<DriveScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(police ? Icons.local_police : Icons.camera_alt,
+              Icon(h.kind == HazardKind.police ? Icons.local_police : Icons.camera_alt,
                   color: color, size: 40),
               const SizedBox(width: 12),
               Flexible(
                 child: Text(c.labelOf(h),
                     style: const TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.w600)),
+                        fontSize: 22, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text('${d.round()} м',
               style: TextStyle(
-                  fontSize: 64, fontWeight: FontWeight.w800, color: color)),
+                  fontSize: 60, fontWeight: FontWeight.w800, color: color)),
           if (h.maxspeed != null)
-            Text('ограничение ${h.maxspeed}',
+            Text(
+                'ограничение ${mph ? (h.maxspeed! * 0.621371).round() : h.maxspeed}',
                 style: const TextStyle(fontSize: 20, color: Colors.white70)),
           const SizedBox(height: 10),
           ClipRRect(
@@ -282,76 +355,6 @@ class _DriveScreenState extends State<DriveScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class SettingsSheet extends StatelessWidget {
-  const SettingsSheet({super.key, required this.ctrl, required this.settings});
-  final DriveController ctrl;
-  final Settings settings;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: settings,
-      builder: (context, _) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SwitchListTile(
-                  title: const Text('Голосовое оповещение'),
-                  value: settings.voice,
-                  onChanged: (v) => settings.update(voice: v),
-                ),
-                SwitchListTile(
-                  title: const Text('Звуковой сигнал'),
-                  value: settings.beep,
-                  onChanged: (v) => settings.update(beep: v),
-                ),
-                SwitchListTile(
-                  title: const Text('Аналоговый спидометр'),
-                  value: settings.analog,
-                  onChanged: (v) => settings.update(analog: v),
-                ),
-                SwitchListTile(
-                  title: const Text('Режим Франции'),
-                  subtitle: const Text('Говорить «зона опасности», а не «камера»'),
-                  value: settings.franceMode,
-                  onChanged: (v) => settings.update(franceMode: v),
-                ),
-                ListTile(
-                  title: Text('Предупреждать за ${settings.warnMeters} м'),
-                  subtitle: Slider(
-                    min: 200,
-                    max: 1000,
-                    divisions: 8,
-                    value: settings.warnMeters.toDouble(),
-                    onChanged: (v) => settings.update(warnMeters: v.round()),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                FilledButton.icon(
-                  onPressed: ctrl.testAlert,
-                  icon: const Icon(Icons.volume_up),
-                  label: const Text('Проверить оповещение'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Данные OpenStreetMap © участники OSM (ODbL). '
-                  'Приложение — подсказка, а не замена внимания: '
-                  'соблюдай ограничения скорости.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

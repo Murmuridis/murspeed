@@ -1,53 +1,55 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models.dart';
+
 class Settings extends ChangeNotifier {
   late SharedPreferences _p;
 
-  bool voice = true;
-  bool beep = true;
-  bool waze = true;
-  bool analog = false;
-  bool franceMode = false;
-  int warnMeters = 500;
-
-  Future<void> load() async {
-    _p = await SharedPreferences.getInstance();
-    voice = _p.getBool('voice') ?? true;
-    beep = _p.getBool('beep') ?? true;
-    waze = _p.getBool('waze') ?? true;
-    analog = _p.getBool('analog') ?? false;
-    franceMode = _p.getBool('france') ?? false;
-    warnMeters = _p.getInt('warn') ?? 500;
-  }
-
+  Future<void> load() async => _p = await SharedPreferences.getInstance();
   SharedPreferences get prefs => _p;
 
-  void update({bool? voice, bool? beep, bool? waze, bool? analog, bool? franceMode, int? warnMeters}) {
-    if (voice != null) {
-      this.voice = voice;
-      _p.setBool('voice', voice);
-    }
-    if (beep != null) {
-      this.beep = beep;
-      _p.setBool('beep', beep);
-    }
-    if (waze != null) {
-      this.waze = waze;
-      _p.setBool('waze', waze);
-    }
-    if (analog != null) {
-      this.analog = analog;
-      _p.setBool('analog', analog);
-    }
-    if (franceMode != null) {
-      this.franceMode = franceMode;
-      _p.setBool('france', franceMode);
-    }
-    if (warnMeters != null) {
-      this.warnMeters = warnMeters;
-      _p.setInt('warn', warnMeters);
+  bool _b(String k, bool d) => _p.getBool(k) ?? d;
+  int _i(String k, int d) => _p.getInt(k) ?? d;
+  String _s(String k, String d) => _p.getString(k) ?? d;
+
+  void put(String k, Object v) {
+    if (v is bool) {
+      _p.setBool(k, v);
+    } else if (v is int) {
+      _p.setInt(k, v);
+    } else if (v is String) {
+      _p.setString(k, v);
     }
     notifyListeners();
   }
+
+  // оповещения
+  bool get voice => _b('voice', true);
+  bool get beep => _b('beep', true);
+  bool get vibration => _b('vibration', true);
+  bool get directionOnly => _b('dironly', true);
+  bool get franceMode => _b('france', false);
+  int get warnMeters => _i('warn', 500);
+  int get warnSeconds => _i('warns', 14);
+  String get lang => _s('lang', 'ru');
+
+  // скорость
+  bool get overspeedAlert => _b('overalert', true);
+  int get tolerance => _i('tol', 2);
+  int get customLimit => _i('customlimit', 0);
+
+  // отображение
+  bool get analog => _b('analog', false);
+  bool get mph => _b('mph', false);
+  bool get showTrip => _b('showtrip', true);
+  int get hud => _i('hud', 0);
+  int get theme => _i('theme', 0);
+  int get radarRange => _i('radar', 1500);
+
+  // данные
+  int get nearRadiusKm => _i('nearkm', 6);
+  int get autoUpdateDays => _i('autodays', 7);
+
+  bool kindOn(HazardKind k) => _b('kind_${k.name}', true);
 }

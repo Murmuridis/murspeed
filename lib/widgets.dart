@@ -5,6 +5,19 @@ import 'package:flutter/material.dart';
 import 'drive.dart';
 import 'models.dart';
 
+Color themeColor(int t) => switch (t) {
+      1 => const Color(0xFFFFB74D),
+      2 => const Color(0xFF69F0AE),
+      _ => Colors.white,
+    };
+
+Color kindColor(HazardKind k) => switch (k) {
+      HazardKind.police => const Color(0xFF42A5F5),
+      HazardKind.redLight => const Color(0xFFFF5252),
+      HazardKind.average => const Color(0xFFBA68C8),
+      HazardKind.camera => const Color(0xFFFFB300),
+    };
+
 void _drawText(Canvas canvas, String t, Offset center, double size, Color color,
     {FontWeight weight = FontWeight.w600}) {
   final tp = TextPainter(
@@ -122,11 +135,7 @@ class RadarPainter extends CustomPainter {
       final rel = b.rel * math.pi / 180;
       final rr = b.dist / range * r;
       final p = Offset(c.dx + rr * math.sin(rel), c.dy - rr * math.cos(rel));
-      final color = switch (b.hazard.kind) {
-        HazardKind.police => const Color(0xFF42A5F5),
-        HazardKind.redLight => const Color(0xFFFF5252),
-        HazardKind.camera => const Color(0xFFFFB300),
-      };
+      final color = kindColor(b.hazard.kind);
       final isTarget = b.hazard.id == targetId;
       if (isTarget) {
         canvas.drawCircle(
@@ -163,10 +172,14 @@ class SpeedometerView extends StatelessWidget {
     required this.speed,
     required this.limit,
     required this.over,
+    required this.maxV,
+    required this.unit,
   });
   final double speed;
   final int? limit;
   final bool over;
+  final double maxV;
+  final String unit;
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +192,12 @@ class SpeedometerView extends StatelessWidget {
           curve: Curves.easeOut,
           builder: (context, v, _) => CustomPaint(
             painter: SpeedometerPainter(
-                animated: v, actual: speed, limit: limit, over: over),
+                animated: v,
+                actual: speed,
+                limit: limit,
+                over: over,
+                maxV: maxV,
+                unit: unit),
           ),
         ),
       ),
@@ -193,13 +211,16 @@ class SpeedometerPainter extends CustomPainter {
     required this.actual,
     required this.limit,
     required this.over,
+    required this.maxV,
+    required this.unit,
   });
   final double animated;
   final double actual;
   final int? limit;
   final bool over;
+  final double maxV;
+  final String unit;
 
-  static const double maxV = 220;
   static const double _startA = 135 * math.pi / 180;
   static const double _sweep = 270 * math.pi / 180;
 
@@ -259,7 +280,7 @@ class SpeedometerPainter extends CustomPainter {
         Offset(c.dx, c.dy + r * 0.50), r * 0.28,
         over ? const Color(0xFFFF5252) : Colors.white,
         weight: FontWeight.w800);
-    _drawText(canvas, 'км/ч', Offset(c.dx, c.dy + r * 0.72), r * 0.09,
+    _drawText(canvas, unit, Offset(c.dx, c.dy + r * 0.72), r * 0.09,
         Colors.white54);
 
     // стрелка
@@ -282,5 +303,6 @@ class SpeedometerPainter extends CustomPainter {
       old.animated != animated ||
       old.actual != actual ||
       old.limit != limit ||
-      old.over != over;
+      old.over != over ||
+      old.maxV != maxV;
 }
