@@ -39,7 +39,14 @@ Hazard? hazardFromTags(String id, double lat, double lon,
       '${t('type')} ${t('kind')} ${t('category')} ${t('name')} ${t('desc')}'
           .toLowerCase();
   var kind = def;
-  if (enf == 'traffic_signals' ||
+  final cls = t('class'); // MapAtlas Camera Index
+  if (cls == 'signal') {
+    kind = HazardKind.redLight;
+  } else if (cls == 'corridor') {
+    kind = HazardKind.average;
+  } else if (cls == 'spot' || cls == 'adaptive') {
+    kind = HazardKind.camera;
+  } else if (enf == 'traffic_signals' ||
       RegExp(r'red.?light|rood|feu|светофор|rotlicht').hasMatch(text)) {
     kind = HazardKind.redLight;
   } else if (enf == 'average_speed' ||
@@ -49,7 +56,10 @@ Hazard? hazardFromTags(String id, double lat, double lon,
   } else if (RegExp(r'police|politie|полиц|mobile|мобил').hasMatch(text)) {
     kind = HazardKind.police;
   }
-  var maxspeed = parseSpeed(t('maxspeed')) ??
+  if (tags['reportedInactive'] == true) return null;
+  var maxspeed = parseSpeed(t('limitKph')) ??
+      parseSpeed(t('limitMaxKph')) ??
+      parseSpeed(t('maxspeed')) ??
       parseSpeed(t('speed')) ??
       parseSpeed(t('limit')) ??
       parseSpeed(t('vmax'));
@@ -109,6 +119,8 @@ List<Hazard> _parseJson(String s, String sid, HazardKind def) {
     final c = g['coordinates'];
     if (type == 'Point') {
       addPoint(c, props, '$sid:$i');
+    } else if (type == 'LineString' && c is List && c.isNotEmpty) {
+      addPoint(c.first, props, '$sid:$i'); // начало участка
     } else if (type == 'MultiPoint' && c is List) {
       for (var k = 0; k < c.length; k++) {
         addPoint(c[k], props, '$sid:$i.$k');

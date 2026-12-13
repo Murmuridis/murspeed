@@ -117,6 +117,15 @@ List<Hazard> parseBytes(Uint8List bytes, CamSource s) {
   return out;
 }
 
+/// Набор MapAtlas Camera Index по стране (CC BY 4.0,
+/// «MapAtlas / MapMetrics driver reports», https://mapatlas.eu/camera-index).
+CamSource mapAtlasSource(String code) => CamSource(
+      id: 'mapatlas_${code.toLowerCase()}',
+      name: 'MapAtlas: $code',
+      type: SrcType.url,
+      url: 'https://mapatlas.eu/data/camera-index/$code.geojson',
+    );
+
 /// Все источники камер: хранение на диске, обновление из сети, объединение.
 class CameraStore extends ChangeNotifier {
   CameraStore(this.prefs);
@@ -159,6 +168,13 @@ class CameraStore extends ChangeNotifier {
         url: 'https://1e1.github.io/Open-GATSO-POI/RELEASES/gpx_files.zip',
       ));
       await prefs.setBool('presets_v1', true);
+      await _persist();
+    }
+    if (!(prefs.getBool('presets_v2') ?? false)) {
+      for (final code in const ['NL', 'BE', 'DE', 'FR', 'LU']) {
+        sources.add(mapAtlasSource(code));
+      }
+      await prefs.setBool('presets_v2', true);
       await _persist();
     }
     _nearLat = prefs.getDouble('near_lat');

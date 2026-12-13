@@ -260,6 +260,15 @@ class SourcesPage extends StatelessWidget {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.flag),
+              title: const Text('Страна из MapAtlas'),
+              subtitle: const Text('Открытый набор камер по странам (CC BY 4.0)'),
+              onTap: () {
+                Navigator.pop(sheet);
+                _addCountry(context, mapAtlas: true);
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.link),
               title: const Text('Ссылка на список'),
               subtitle: const Text('GeoJSON, CSV или GPX, обновляется из сети'),
@@ -283,7 +292,7 @@ class SourcesPage extends StatelessWidget {
     );
   }
 
-  Future<void> _addCountry(BuildContext context) async {
+  Future<void> _addCountry(BuildContext context, {bool mapAtlas = false}) async {
     final iso = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -314,6 +323,17 @@ class SourcesPage extends StatelessWidget {
     );
     final code = iso.text.trim().toUpperCase();
     if (ok != true || code.length < 2) return;
+    if (mapAtlas) {
+      final m = mapAtlasSource(code);
+      if (store.sources.any((e) => e.id == m.id)) {
+        _snack(context, 'MapAtlas: $code уже есть в списке');
+        return;
+      }
+      await store.addSource(m);
+      await store.update(m);
+      _snack(context, m.error == null ? '$code: ${m.count} камер' : 'Ошибка: ${m.error}');
+      return;
+    }
     final s = CamSource(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         name: 'OSM: $code',
@@ -518,7 +538,9 @@ class SourcesPage extends StatelessWidget {
                 'источников объединяются, дубли в радиусе около 40 м '
                 'считаются одной камерой. «Страна из OSM» полезна перед '
                 'поездкой: данные сохраняются на телефоне и работают без '
-                'интернета.',
+                'интернета.\n\nДанные: © участники OpenStreetMap (ODbL); '
+                'Open-GATSO-POI; MapAtlas / MapMetrics driver reports, '
+                'mapatlas.eu/camera-index (CC BY 4.0).',
                 style: TextStyle(fontSize: 12, color: Colors.white54),
               ),
             ),
