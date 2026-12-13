@@ -41,6 +41,7 @@ class Settings extends ChangeNotifier {
 
   // отображение
   bool get analog => _b('analog', false);
+  int get layout => _i('layout', 0);
   bool get mph => _b('mph', false);
   bool get showTrip => _b('showtrip', true);
   int get hud => _i('hud', 0);

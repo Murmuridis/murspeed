@@ -45,6 +45,7 @@ class DriveController extends ChangeNotifier {
   double tripMax = 0;
   double _movingSec = 0;
   Position? _last;
+  int get tripSeconds => _movingSec.round();
   double get tripAvg => _movingSec > 0 ? tripKm / (_movingSec / 3600) : 0;
 
   StreamSubscription<Position>? _sub;

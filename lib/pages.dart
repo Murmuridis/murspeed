@@ -5,6 +5,7 @@ import 'camera_store.dart';
 import 'drive.dart';
 import 'models.dart';
 import 'parsers.dart';
+import 'layouts.dart';
 import 'settings.dart';
 
 // ---------------------------------------------------------------------------
@@ -79,6 +80,8 @@ class SettingsPage extends StatelessWidget {
         builder: (context, _) => ListView(
           children: [
             _section('Отображение'),
+            _drop('Вид экрана', 'layout', settings.layout, kLayoutNames,
+                sub: 'Двойное касание экрана переключает вид'),
             _sw('Аналоговый спидометр', 'analog', settings.analog),
             _sw('Мили в час', 'mph', settings.mph,
                 sub: 'Скорость и ограничения в mph'),

@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'alerts.dart';
 import 'camera_store.dart';
 import 'drive.dart';
+import 'layouts.dart';
 import 'models.dart';
 import 'pages.dart';
 import 'settings.dart';
@@ -121,51 +122,133 @@ class _DriveScreenState extends State<DriveScreen> {
             }
             final landscape =
                 MediaQuery.of(context).orientation == Orientation.landscape;
-            final speed = _speedBlock(c);
-            final side = _hazardBlock(c);
-            final radar = RadarView(
-              blips: c.blips,
-              range: c.radarRange,
-              heading: c.heading ?? 0,
-              targetId: c.target?.id,
-            );
-            return Container(
-              color: c.overLimit ? const Color(0xFF3A0A0A) : Colors.black,
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: [
-                  _statusRow(c),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: _hud(landscape
-                        ? Row(children: [
-                            Expanded(flex: 4, child: speed),
-                            const SizedBox(width: 8),
-                            Expanded(flex: 3, child: radar),
-                            const SizedBox(width: 12),
-                            Expanded(flex: 3, child: side),
-                          ])
-                        : Column(children: [
-                            Expanded(
-                              flex: 3,
-                              child: Row(children: [
-                                Expanded(flex: 5, child: speed),
-                                const SizedBox(width: 8),
-                                Expanded(flex: 4, child: radar),
-                              ]),
-                            ),
-                            const SizedBox(height: 12),
-                            Expanded(flex: 2, child: side),
-                          ])),
-                  ),
-                  if (widget.settings.showTrip) _tripRow(c),
-                ],
+            final layout = widget.settings.layout;
+            final body = switch (layout) {
+              1 => _horizon(c, landscape),
+              2 => _cockpit(c, landscape),
+              _ => _classic(c, landscape),
+            };
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onDoubleTap: () => widget.settings.put('layout', (layout + 1) % 3),
+              child: Container(
+                color: c.overLimit && layout != 1
+                    ? const Color(0xFF3A0A0A)
+                    : Colors.black,
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    _statusRow(c),
+                    const SizedBox(height: 8),
+                    Expanded(child: _hud(body)),
+                    if (widget.settings.showTrip)
+                      layout == 0
+                          ? TripTiles(
+                              c: c,
+                              mph: widget.settings.mph,
+                              onReset: c.resetTrip)
+                          : _tripRow(c),
+                  ],
+                ),
               ),
             );
           },
         ),
       ),
     );
+  }
+
+  RadarView _radar(DriveController c) => RadarView(
+        blips: c.blips,
+        range: c.radarRange,
+        heading: c.heading ?? 0,
+        targetId: c.target?.id,
+      );
+
+  /// 1 · Классика: крупная скорость и знак, под ними карточка камеры.
+  Widget _classic(DriveController c, bool landscape) {
+    final speed = _speedBlock(c);
+    final side = _hazardBlock(c);
+    if (landscape) {
+      return Row(children: [
+        Expanded(flex: 5, child: speed),
+        const SizedBox(width: 12),
+        Expanded(flex: 4, child: side),
+      ]);
+    }
+    return Column(children: [
+      Expanded(flex: 5, child: speed),
+      const SizedBox(height: 12),
+      Expanded(flex: 3, child: side),
+    ]);
+  }
+
+  /// 2 · Горизонт: скорость и знак, цветная полоса, дорога с камерами.
+  Widget _horizon(DriveController c, bool landscape) {
+    final bar = AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      height: 10,
+      decoration: BoxDecoration(
+        color: horizonColor(c),
+        borderRadius: BorderRadius.circular(5),
+      ),
+    );
+    final road = ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Stack(children: [
+        Positioned.fill(
+          child: RoadView(
+              blips: c.blips, range: c.radarRange, targetId: c.target?.id),
+        ),
+        Positioned(
+          left: 10,
+          right: 10,
+          bottom: 10,
+          child: SizedBox(height: 150, child: _hazardBlock(c)),
+        ),
+      ]),
+    );
+    if (landscape) {
+      return Row(children: [
+        Expanded(
+          flex: 4,
+          child: Column(children: [
+            Expanded(child: _speedBlock(c)),
+            const SizedBox(height: 8),
+            bar,
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Expanded(flex: 5, child: road),
+      ]);
+    }
+    return Column(children: [
+      Expanded(flex: 2, child: _speedBlock(c)),
+      const SizedBox(height: 10),
+      bar,
+      const SizedBox(height: 10),
+      Expanded(flex: 4, child: road),
+    ]);
+  }
+
+  /// 6 · Кокпит: скорость сверху, большой радар, карточка камеры.
+  Widget _cockpit(DriveController c, bool landscape) {
+    if (landscape) {
+      return Row(children: [
+        Expanded(flex: 4, child: _speedBlock(c)),
+        const SizedBox(width: 8),
+        Expanded(flex: 4, child: _radar(c)),
+        const SizedBox(width: 12),
+        Expanded(flex: 3, child: _hazardBlock(c)),
+      ]);
+    }
+    return Column(children: [
+      Expanded(flex: 2, child: _speedBlock(c)),
+      const SizedBox(height: 8),
+      Expanded(flex: 5, child: _radar(c)),
+      const SizedBox(height: 10),
+      SizedBox(height: 140, child: _hazardBlock(c)),
+    ]);
   }
 
   Widget _statusRow(DriveController c) {
@@ -297,6 +380,7 @@ class _DriveScreenState extends State<DriveScreen> {
           borderRadius: BorderRadius.circular(20),
         ),
         alignment: Alignment.center,
+        padding: const EdgeInsets.all(12),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -321,29 +405,43 @@ class _DriveScreenState extends State<DriveScreen> {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(h.kind == HazardKind.police ? Icons.local_police : Icons.camera_alt,
-                  color: color, size: 40),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(c.labelOf(h),
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w600)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                          h.kind == HazardKind.police
+                              ? Icons.local_police
+                              : Icons.camera_alt,
+                          color: color,
+                          size: 40),
+                      const SizedBox(width: 12),
+                      Text(c.labelOf(h),
+                          style: const TextStyle(
+                              fontSize: 22, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text('${d.round()} м',
+                      style: TextStyle(
+                          fontSize: 60,
+                          fontWeight: FontWeight.w800,
+                          color: color)),
+                  if (h.maxspeed != null)
+                    Text(
+                        'ограничение ${mph ? (h.maxspeed! * 0.621371).round() : h.maxspeed}',
+                        style: const TextStyle(
+                            fontSize: 20, color: Colors.white70)),
+                ],
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Text('${d.round()} м',
-              style: TextStyle(
-                  fontSize: 60, fontWeight: FontWeight.w800, color: color)),
-          if (h.maxspeed != null)
-            Text(
-                'ограничение ${mph ? (h.maxspeed! * 0.621371).round() : h.maxspeed}',
-                style: const TextStyle(fontSize: 20, color: Colors.white70)),
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
