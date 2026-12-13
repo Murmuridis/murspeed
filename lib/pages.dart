@@ -89,6 +89,11 @@ class SettingsPage extends StatelessWidget {
             _drop('Вид экрана', 'layout', settings.layout, kLayoutNames,
                 sub: 'Двойное касание экрана переключает вид'),
             _sw('Аналоговый спидометр', 'analog', settings.analog),
+            _sw('Радар: север вверху', 'northup', settings.northUp,
+                sub: 'Выкл — радар поворачивается по ходу движения'),
+            _sw('Компас на стоянке', 'compass', settings.compass,
+                sub: 'До 8 км/ч направление берётся с датчика телефона, '
+                    'в движении — с GPS'),
             _sw('Мили в час', 'mph', settings.mph,
                 sub: 'Скорость и ограничения в mph'),
             _drop('Цвет цифр', 'theme', settings.theme,

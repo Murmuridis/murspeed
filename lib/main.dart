@@ -178,6 +178,8 @@ class _DriveScreenState extends State<DriveScreen> {
         range: c.radarRange,
         heading: c.heading ?? 0,
         targetId: c.target?.id,
+        northUp: widget.settings.northUp,
+        source: c.headingSource,
       );
 
   /// 1 · Классика: крупная скорость и знак, под ними карточка камеры.

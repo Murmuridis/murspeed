@@ -43,6 +43,12 @@ class Settings extends ChangeNotifier {
   bool get analog => _b('analog', false);
   int get layout => _i('layout', 0);
 
+  /// Магнитный компас на стоянке и при медленном движении.
+  bool get compass => _b('compass', true);
+
+  /// Радар: север всегда вверху (иначе — по ходу движения).
+  bool get northUp => _b('northup', false);
+
   /// Праздничное оформление: 0 — выкл, 1 — гирлянда всегда,
   /// 2 — авто (гирлянда с 1 декабря по 14 января).
   int get festive => _i('festive', 2);

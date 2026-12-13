@@ -39,11 +39,15 @@ class RadarView extends StatelessWidget {
     required this.range,
     required this.heading,
     this.targetId,
+    this.northUp = false,
+    this.source,
   });
   final List<Blip> blips;
   final double range;
   final double heading;
   final String? targetId;
+  final bool northUp;
+  final String? source;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,8 @@ class RadarView extends StatelessWidget {
             range: range,
             heading: heading,
             targetId: targetId,
+            northUp: northUp,
+            source: source,
           ),
         ),
       ),
@@ -69,11 +75,15 @@ class RadarPainter extends CustomPainter {
     required this.range,
     required this.heading,
     this.targetId,
+    this.northUp = false,
+    this.source,
   });
   final List<Blip> blips;
   final double range;
   final double heading;
   final String? targetId;
+  final bool northUp;
+  final String? source;
 
   static const _green = Color(0xFF39FF7A);
 
@@ -120,7 +130,7 @@ class RadarPainter extends CustomPainter {
     }
 
     // север (карта поворачивается вместе с курсом)
-    final nA = -heading * math.pi / 180;
+    final nA = northUp ? 0.0 : -heading * math.pi / 180;
     _drawText(
         canvas,
         'С',
@@ -132,7 +142,7 @@ class RadarPainter extends CustomPainter {
     // метки
     for (final b in blips) {
       if (b.dist > range) continue;
-      final rel = b.rel * math.pi / 180;
+      final rel = (northUp ? b.rel + heading : b.rel) * math.pi / 180;
       final rr = b.dist / range * r;
       final p = Offset(c.dx + rr * math.sin(rel), c.dy - rr * math.cos(rel));
       final color = kindColor(b.hazard.kind);
@@ -156,7 +166,24 @@ class RadarPainter extends CustomPainter {
       ..lineTo(c.dx, c.dy + 4)
       ..lineTo(c.dx - 7, c.dy + 8)
       ..close();
+    canvas.save();
+    if (northUp) {
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(heading * math.pi / 180);
+      canvas.translate(-c.dx, -c.dy);
+    }
     canvas.drawPath(me, Paint()..color = Colors.white);
+    canvas.restore();
+
+    // источник курса: GPS в движении, компас на стоянке
+    if (source != null) {
+      _drawText(
+          canvas,
+          '${source == 'gps' ? 'GPS' : 'компас'} ${heading.round()}°',
+          Offset(c.dx, c.dy + r - 14),
+          10,
+          Colors.white54);
+    }
   }
 
   @override

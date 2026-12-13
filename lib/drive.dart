@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'alerts.dart';
 import 'camera_store.dart';
+import 'compass.dart';
 import 'models.dart';
 import 'settings.dart';
 import 'sources.dart';
@@ -30,7 +31,14 @@ class DriveController extends ChangeNotifier {
   final AlertService alerts;
 
   double speedKmh = 0;
+  /// Курс, который используют радар и фильтр камер.
   double? heading;
+
+  /// Откуда взят курс: 'gps', 'compass' или null.
+  String? headingSource;
+  double? _gpsHeading;
+  final Compass compass = Compass();
+  Timer? _compassTimer;
   Position? pos;
   Hazard? target;
   double? targetDist;
@@ -76,7 +84,35 @@ class DriveController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// В движении верим GPS, на стоянке и медленно — магнитному компасу.
+  void _pickHeading() {
+    final useCompass = settings.compass &&
+        compass.available &&
+        (speedKmh < 8 || _gpsHeading == null);
+    if (useCompass) {
+      heading = compass.heading;
+      headingSource = 'compass';
+    } else if (_gpsHeading != null) {
+      heading = _gpsHeading;
+      headingSource = 'gps';
+    }
+  }
+
+  void _startCompass() {
+    compass.start();
+    _compassTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (!settings.compass || speedKmh >= 8) return;
+      final before = heading;
+      _pickHeading();
+      if (heading != before && pos != null) {
+        _evaluate(pos!);
+        notifyListeners();
+      }
+    });
+  }
+
   Future<void> start() async {
+    _startCompass();
     var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) {
       perm = await Geolocator.requestPermission();
@@ -114,8 +150,9 @@ class DriveController extends ChangeNotifier {
     final v = p.speed.isNaN || p.speed < 0 ? 0.0 : p.speed;
     speedKmh = v * 3.6 < 2 ? 0.0 : v * 3.6;
     if (speedKmh >= 8 && p.heading >= 0 && !p.heading.isNaN) {
-      heading = p.heading;
+      _gpsHeading = p.heading;
     }
+    _pickHeading();
     gpsStatus = p.accuracy > 50
         ? 'GPS: слабый (±${p.accuracy.round()} м)'
         : 'GPS: ок';
@@ -232,6 +269,8 @@ class DriveController extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _compassTimer?.cancel();
+    compass.stop();
     super.dispose();
   }
 }

@@ -21,6 +21,7 @@ dependencies:
   archive: ^3.6.1
   package_info_plus: ^8.1.0
   open_filex: ^4.5.0
+  sensors_plus: ^6.1.0
 
 flutter:
   uses-material-design: true
