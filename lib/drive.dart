@@ -9,6 +9,17 @@ import 'models.dart';
 import 'settings.dart';
 import 'sources.dart';
 
+class Blip {
+  Blip(this.hazard, this.dist, this.rel);
+  final Hazard hazard;
+
+  /// расстояние, м
+  final double dist;
+
+  /// угол относительно курса, градусы (0 = прямо по ходу)
+  final double rel;
+}
+
 class DriveController extends ChangeNotifier {
   DriveController(this.settings, this.osm, this.alerts);
 
@@ -22,6 +33,8 @@ class DriveController extends ChangeNotifier {
   Hazard? target;
   double? targetDist;
   double warnDist = 500;
+  final double radarRange = 1500;
+  List<Blip> blips = [];
   String gpsStatus = 'GPS: ищу…';
   String? fatal;
 
@@ -85,10 +98,22 @@ class DriveController extends ChangeNotifier {
     });
 
     _evaluate(p);
+    _updateBlips(p);
     notifyListeners();
   }
 
   List<Hazard> _all() => osm.items;
+
+  void _updateBlips(Position p) {
+    final hd = heading ?? 0;
+    final out = <Blip>[];
+    for (final h in _all()) {
+      final dist = distanceM(p.latitude, p.longitude, h.lat, h.lon);
+      if (dist > radarRange) continue;
+      out.add(Blip(h, dist, bearingDeg(p.latitude, p.longitude, h.lat, h.lon) - hd));
+    }
+    blips = out;
+  }
 
   void _evaluate(Position p) {
     final v = p.speed.isNaN ? 0.0 : math.max(0.0, p.speed);

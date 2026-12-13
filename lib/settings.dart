@@ -7,6 +7,7 @@ class Settings extends ChangeNotifier {
   bool voice = true;
   bool beep = true;
   bool waze = true;
+  bool analog = false;
   bool franceMode = false;
   int warnMeters = 500;
 
@@ -15,13 +16,14 @@ class Settings extends ChangeNotifier {
     voice = _p.getBool('voice') ?? true;
     beep = _p.getBool('beep') ?? true;
     waze = _p.getBool('waze') ?? true;
+    analog = _p.getBool('analog') ?? false;
     franceMode = _p.getBool('france') ?? false;
     warnMeters = _p.getInt('warn') ?? 500;
   }
 
   SharedPreferences get prefs => _p;
 
-  void update({bool? voice, bool? beep, bool? waze, bool? franceMode, int? warnMeters}) {
+  void update({bool? voice, bool? beep, bool? waze, bool? analog, bool? franceMode, int? warnMeters}) {
     if (voice != null) {
       this.voice = voice;
       _p.setBool('voice', voice);
@@ -33,6 +35,10 @@ class Settings extends ChangeNotifier {
     if (waze != null) {
       this.waze = waze;
       _p.setBool('waze', waze);
+    }
+    if (analog != null) {
+      this.analog = analog;
+      _p.setBool('analog', analog);
     }
     if (franceMode != null) {
       this.franceMode = franceMode;

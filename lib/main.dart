@@ -10,6 +10,7 @@ import 'drive.dart';
 import 'models.dart';
 import 'settings.dart';
 import 'sources.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,7 +80,7 @@ class _DriveScreenState extends State<DriveScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: widget.ctrl,
+          listenable: Listenable.merge([widget.ctrl, widget.settings]),
           builder: (context, _) {
             final c = widget.ctrl;
             if (c.fatal != null) {
@@ -96,6 +97,12 @@ class _DriveScreenState extends State<DriveScreen> {
                 MediaQuery.of(context).orientation == Orientation.landscape;
             final speed = _speedBlock(c);
             final side = _hazardBlock(c);
+            final radar = RadarView(
+              blips: c.blips,
+              range: c.radarRange,
+              heading: c.heading ?? 0,
+              targetId: c.target?.id,
+            );
             return Container(
               color: c.overLimit ? const Color(0xFF3A0A0A) : Colors.black,
               padding: const EdgeInsets.all(12),
@@ -106,12 +113,21 @@ class _DriveScreenState extends State<DriveScreen> {
                   Expanded(
                     child: landscape
                         ? Row(children: [
-                            Expanded(flex: 3, child: speed),
+                            Expanded(flex: 4, child: speed),
+                            const SizedBox(width: 8),
+                            Expanded(flex: 3, child: radar),
                             const SizedBox(width: 12),
-                            Expanded(flex: 2, child: side),
+                            Expanded(flex: 3, child: side),
                           ])
                         : Column(children: [
-                            Expanded(flex: 3, child: speed),
+                            Expanded(
+                              flex: 3,
+                              child: Row(children: [
+                                Expanded(flex: 5, child: speed),
+                                const SizedBox(width: 8),
+                                Expanded(flex: 4, child: radar),
+                              ]),
+                            ),
                             const SizedBox(height: 12),
                             Expanded(flex: 2, child: side),
                           ]),
@@ -151,6 +167,10 @@ class _DriveScreenState extends State<DriveScreen> {
     final lim = c.limit;
     return Stack(
       children: [
+        if (widget.settings.analog)
+          SpeedometerView(
+              speed: c.speedKmh, limit: c.limit, over: c.overLimit)
+        else
         Center(
           child: FittedBox(
             fit: BoxFit.contain,
@@ -292,6 +312,11 @@ class SettingsSheet extends StatelessWidget {
                   title: const Text('Звуковой сигнал'),
                   value: settings.beep,
                   onChanged: (v) => settings.update(beep: v),
+                ),
+                SwitchListTile(
+                  title: const Text('Аналоговый спидометр'),
+                  value: settings.analog,
+                  onChanged: (v) => settings.update(analog: v),
                 ),
                 SwitchListTile(
                   title: const Text('Режим Франции'),
