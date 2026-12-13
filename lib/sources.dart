@@ -16,7 +16,7 @@ class OsmSource {
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
   ];
-  static const _radius = 10000; // м
+  static const _radius = 6000; // м
   static const _refreshAfter = 4000.0; // м от центра прошлой загрузки
 
   List<Hazard> items = [];
@@ -66,7 +66,20 @@ class OsmSource {
         status = 'OSM: нет связи${items.isEmpty ? '' : ' (кэш ${items.length})'}';
         return false;
       }
-      final els = (jsonDecode(body)['elements'] as List?) ?? [];
+      final head = body.trimLeft();
+      if (!head.startsWith('{')) {
+        final h = head.replaceAll(RegExp(r'\s+'), ' ');
+        status = 'OSM: ответ не JSON: ${h.length > 70 ? h.substring(0, 70) : h}';
+        return false;
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final remark = decoded['remark']?.toString();
+      final els = (decoded['elements'] as List?) ?? [];
+      if (els.isEmpty && remark != null) {
+        final r = remark.length > 70 ? remark.substring(0, 70) : remark;
+        status = 'OSM: сервер: $r';
+        return false;
+      }
       final out = <Hazard>[];
       final seen = <String>{};
       for (final e in els) {
@@ -101,8 +114,9 @@ class OsmSource {
             'items': items.map((h) => h.toJson()).toList(),
           }));
       return true;
-    } catch (_) {
-      status = 'OSM: ошибка${items.isEmpty ? '' : ' (кэш ${items.length})'}';
+    } catch (e) {
+      final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
+      status = 'OSM: ошибка ${t.length > 80 ? t.substring(0, 80) : t}';
       return false;
     } finally {
       _busy = false;
