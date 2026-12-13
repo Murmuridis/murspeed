@@ -40,7 +40,8 @@ class Overpass {
                 body: {'data': query})
             .timeout(Duration(seconds: timeoutSec));
         if (r.statusCode != 200) {
-          lastMsg = 'HTTP ${r.statusCode}';
+          lastMsg = 'HTTP ${r.statusCode}'
+              '${r.statusCode == 429 ? ' (слишком часто)' : r.statusCode == 403 ? ' (запрещено)' : r.statusCode == 504 ? ' (перегружен)' : ''}';
           continue;
         }
         final t = utf8.decode(r.bodyBytes);
@@ -58,11 +59,25 @@ class Overpass {
         }
         return j;
       } catch (e) {
-        lastMsg = e.toString();
+        lastMsg = shortNetError(e);
       }
     }
     if (lastMsg != null) errs.add('$prevHost: $lastMsg');
-    throw errs.isEmpty ? 'нет связи' : 'все серверы OSM отказали (${errs.join('; ')})';
+    throw errs.isEmpty ? 'нет связи' : 'все серверы OSM отказали:\n${errs.join('\n')}';
+  }
+
+  /// Короткое человеческое описание сетевой ошибки.
+  static String shortNetError(Object e) {
+    final t = e.toString();
+    if (t.contains('TimeoutException')) return 'не ответил вовремя';
+    if (t.contains('Network is unreachable')) return 'сеть недоступна';
+    if (t.contains('Failed host lookup')) return 'адрес не найден (DNS)';
+    if (t.contains('Connection refused')) return 'соединение отклонено';
+    if (t.contains('Connection reset')) return 'соединение сброшено';
+    if (t.contains('HandshakeException') || t.contains('CERTIFICATE')) {
+      return 'ошибка сертификата';
+    }
+    return t.length > 60 ? t.substring(0, 60) : t;
   }
 
   static String _htmlError(String head) {

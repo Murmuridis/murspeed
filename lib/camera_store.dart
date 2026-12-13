@@ -280,7 +280,7 @@ class CameraStore extends ChangeNotifier {
       _rebuild();
     } catch (e) {
       final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
-      s.error = t.length > 200 ? t.substring(0, 200) : t;
+      s.error = t.length > 700 ? t.substring(0, 700) : t;
       await _persist();
     } finally {
       busy.remove(s.id);
