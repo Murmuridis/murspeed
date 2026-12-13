@@ -13,8 +13,10 @@ const _ua = 'MurSpeed/1.0 (personal Android app)';
 // ---------------------------------------------------------------------------
 class OsmSource {
   static const _endpoints = [
-    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.openstreetmap.fr/api/interpreter',
   ];
   static const _radius = 6000; // м
   static const _refreshAfter = 4000.0; // м от центра прошлой загрузки
@@ -52,7 +54,7 @@ class OsmSource {
         distanceM(_cLat!, _cLon!, lat, lon) < _refreshAfter) {
       return false;
     }
-    if (DateTime.now().difference(_lastTry).inSeconds < 60) return false;
+    if (DateTime.now().difference(_lastTry).inSeconds < 30) return false;
     _busy = true;
     _lastTry = DateTime.now();
     status = 'OSM: загружаю камеры…';
@@ -178,7 +180,12 @@ class OsmSource {
             .timeout(const Duration(seconds: 30));
         if (r.statusCode == 200) {
           final t = utf8.decode(r.bodyBytes);
-          if (t.trimLeft().startsWith('{')) return t;
+          if (t.trimLeft().startsWith('{')) {
+            // сервер иногда отвечает JSON с пустым списком и текстом ошибки
+            final j = jsonDecode(t);
+            final empty = j is Map && ((j['elements'] as List?)?.isEmpty ?? true);
+            if (!(empty && j['remark'] != null)) return t;
+          }
           lastBad = t;
         }
       } catch (_) {}
