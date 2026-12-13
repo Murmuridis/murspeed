@@ -7,6 +7,7 @@ import 'models.dart';
 import 'parsers.dart';
 import 'layouts.dart';
 import 'settings.dart';
+import 'updater.dart';
 
 // ---------------------------------------------------------------------------
 // Настройки
@@ -17,10 +18,12 @@ class SettingsPage extends StatelessWidget {
     required this.ctrl,
     required this.settings,
     required this.store,
+    this.upd,
   });
   final DriveController ctrl;
   final Settings settings;
   final CameraStore store;
+  final UpdateService? upd;
 
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
@@ -76,7 +79,7 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([settings, store]),
+        listenable: Listenable.merge([settings, store, if (upd != null) upd!]),
         builder: (context, _) => ListView(
           children: [
             _section('Отображение'),
@@ -137,6 +140,21 @@ class SettingsPage extends StatelessWidget {
                 15, 1, settings.mph ? 'км/ч' : 'км/ч'),
             _slider('Свой порог (0 = выкл)', 'customlimit',
                 settings.customLimit, 0, 200, 10, 'км/ч'),
+            if (upd != null) ...[
+              _section('Приложение'),
+              ListTile(
+                leading: const Icon(Icons.system_update),
+                title: const Text('Обновление приложения'),
+                subtitle: Text(upd!.available
+                    ? 'Доступна новая сборка ${upd!.remoteBuild}'
+                    : 'Версия ${upd!.currentVersion} (сборка ${upd!.currentBuild})'),
+                trailing: upd!.available
+                    ? const Icon(Icons.fiber_new, color: Colors.orangeAccent)
+                    : const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => UpdatePage(upd: upd!))),
+              ),
+            ],
             _section('Данные'),
             ListTile(
               leading: const Icon(Icons.storage),

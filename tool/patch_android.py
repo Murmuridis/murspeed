@@ -11,6 +11,7 @@ perms = [
     'android.permission.FOREGROUND_SERVICE_LOCATION',
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.WAKE_LOCK',
+    'android.permission.REQUEST_INSTALL_PACKAGES',
 ]
 add = ''.join(f'    <uses-permission android:name="{x}"/>\n' for x in perms if x not in s)
 s = s.replace('<application', add + '    <application', 1)

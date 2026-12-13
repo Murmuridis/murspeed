@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'models.dart';
 import 'pages.dart';
 import 'settings.dart';
 import 'sources.dart';
+import 'updater.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -26,7 +28,9 @@ Future<void> main() async {
   final alerts = AlertService(settings);
   await alerts.init();
   final ctrl = DriveController(settings, store, SpeedLimitSource(), alerts);
-  runApp(MurSpeedApp(ctrl: ctrl, settings: settings, store: store));
+  final upd = UpdateService(settings.prefs);
+  runApp(MurSpeedApp(ctrl: ctrl, settings: settings, store: store, upd: upd));
+  unawaited(upd.init());
 }
 
 class MurSpeedApp extends StatelessWidget {
@@ -34,10 +38,12 @@ class MurSpeedApp extends StatelessWidget {
       {super.key,
       required this.ctrl,
       required this.settings,
-      required this.store});
+      required this.store,
+      required this.upd});
   final DriveController ctrl;
   final Settings settings;
   final CameraStore store;
+  final UpdateService upd;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +53,7 @@ class MurSpeedApp extends StatelessWidget {
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: Colors.black,
       ),
-      home: DriveScreen(ctrl: ctrl, settings: settings, store: store),
+      home: DriveScreen(ctrl: ctrl, settings: settings, store: store, upd: upd),
     );
   }
 }
@@ -57,10 +63,12 @@ class DriveScreen extends StatefulWidget {
       {super.key,
       required this.ctrl,
       required this.settings,
-      required this.store});
+      required this.store,
+      required this.upd});
   final DriveController ctrl;
   final Settings settings;
   final CameraStore store;
+  final UpdateService upd;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -82,7 +90,10 @@ class _DriveScreenState extends State<DriveScreen> {
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SettingsPage(
-          ctrl: widget.ctrl, settings: widget.settings, store: widget.store),
+          ctrl: widget.ctrl,
+          settings: widget.settings,
+          store: widget.store,
+          upd: widget.upd),
     ));
   }
 
@@ -107,7 +118,8 @@ class _DriveScreenState extends State<DriveScreen> {
       body: SafeArea(
         child: ListenableBuilder(
           listenable:
-              Listenable.merge([widget.ctrl, widget.settings, widget.store]),
+              Listenable.merge(
+                  [widget.ctrl, widget.settings, widget.store, widget.upd]),
           builder: (context, _) {
             final c = widget.ctrl;
             if (c.fatal != null) {
@@ -277,6 +289,11 @@ class _DriveScreenState extends State<DriveScreen> {
                 color: st.anyError ? Colors.orangeAccent : null,
                 onTap: _openSources),
             if (c.muted) const Icon(Icons.volume_off, color: Colors.white54, size: 16),
+            if (widget.upd.available)
+              chip('Обновление ⬆',
+                  color: Colors.lightGreenAccent,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => UpdatePage(upd: widget.upd)))),
           ]),
         ),
         IconButton(
