@@ -19,7 +19,7 @@ void _drawText(Canvas canvas, String t, Offset center, double size, Color color,
 // ---------------------------------------------------------------------------
 // Радар: вид сверху, «вперёд» всегда вверх. Центр — ты.
 // ---------------------------------------------------------------------------
-class RadarView extends StatefulWidget {
+class RadarView extends StatelessWidget {
   const RadarView({
     super.key,
     required this.blips,
@@ -33,37 +33,16 @@ class RadarView extends StatefulWidget {
   final String? targetId;
 
   @override
-  State<RadarView> createState() => _RadarViewState();
-}
-
-class _RadarViewState extends State<RadarView>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 3),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Center(
       child: AspectRatio(
         aspectRatio: 1,
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) => CustomPaint(
-            painter: RadarPainter(
-              blips: widget.blips,
-              range: widget.range,
-              heading: widget.heading,
-              sweep: _c.value * 2 * math.pi,
-              targetId: widget.targetId,
-            ),
+        child: CustomPaint(
+          painter: RadarPainter(
+            blips: blips,
+            range: range,
+            heading: heading,
+            targetId: targetId,
           ),
         ),
       ),
@@ -76,13 +55,11 @@ class RadarPainter extends CustomPainter {
     required this.blips,
     required this.range,
     required this.heading,
-    required this.sweep,
     this.targetId,
   });
   final List<Blip> blips;
   final double range;
   final double heading;
-  final double sweep;
   final String? targetId;
 
   static const _green = Color(0xFF39FF7A);
@@ -128,27 +105,6 @@ class RadarPainter extends CustomPainter {
       _drawText(canvas, '$m', Offset(c.dx + 12, c.dy - r * i / 3 + 8), 9,
           _green.withValues(alpha: 0.6));
     }
-
-    // развёртка
-    final sweepA = sweep - math.pi / 2;
-    const slices = 28;
-    const trail = 1.2; // рад
-    const step = trail / slices;
-    for (var i = 0; i < slices; i++) {
-      canvas.drawArc(
-        rect,
-        sweepA - (i + 1) * step,
-        step + 0.01,
-        true,
-        Paint()..color = _green.withValues(alpha: 0.30 * (1 - i / slices)),
-      );
-    }
-    canvas.drawLine(
-        c,
-        Offset(c.dx + r * math.cos(sweepA), c.dy + r * math.sin(sweepA)),
-        Paint()
-          ..strokeWidth = 2
-          ..color = _green.withValues(alpha: 0.9));
 
     // север (карта поворачивается вместе с курсом)
     final nA = -heading * math.pi / 180;

@@ -68,8 +68,13 @@ class OsmSource {
       }
       final head = body.trimLeft();
       if (!head.startsWith('{')) {
-        final h = head.replaceAll(RegExp(r'\s+'), ' ');
-        status = 'OSM: ответ не JSON: ${h.length > 70 ? h.substring(0, 70) : h}';
+        final text = head
+            .replaceAll(RegExp(r'<[^>]*>'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        final i = text.indexOf('Error');
+        final msg = i >= 0 ? text.substring(i) : text;
+        status = 'OSM: ${msg.length > 160 ? msg.substring(0, 160) : msg}';
         return false;
       }
       final decoded = jsonDecode(body) as Map<String, dynamic>;
@@ -163,6 +168,7 @@ class OsmSource {
   }
 
   Future<String?> _overpass(String query) async {
+    String? lastBad;
     for (final url in _endpoints) {
       try {
         final r = await http
@@ -170,10 +176,14 @@ class OsmSource {
                 headers: {'User-Agent': _ua},
                 body: {'data': query})
             .timeout(const Duration(seconds: 30));
-        if (r.statusCode == 200) return utf8.decode(r.bodyBytes);
+        if (r.statusCode == 200) {
+          final t = utf8.decode(r.bodyBytes);
+          if (t.trimLeft().startsWith('{')) return t;
+          lastBad = t;
+        }
       } catch (_) {}
     }
-    return null;
+    return lastBad;
   }
 
   static int? _parseSpeed(String? s) {
