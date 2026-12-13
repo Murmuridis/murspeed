@@ -449,12 +449,27 @@ class SourcesPage extends StatelessWidget {
                 title: Text(s.name),
                 subtitle: Text(
                   '${_typeName(s)} · ${s.count} точек · ${_ago(s.updated)}'
-                  '${s.error != null ? '\n⚠ ${s.error}' : ''}',
+                  '${s.error != null ? '\n⚠ ${s.error!.split('\n').first}' : ''}',
                   style: s.error != null
-                      ? const TextStyle(color: Colors.redAccent)
+                      ? const TextStyle(color: Colors.orangeAccent)
                       : null,
                 ),
                 isThreeLine: s.error != null,
+                onTap: s.error == null
+                    ? null
+                    : () => showDialog<void>(
+                          context: context,
+                          builder: (d) => AlertDialog(
+                            title: Text(s.name),
+                            content: SingleChildScrollView(
+                                child: SelectableText(s.error!)),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(d),
+                                  child: const Text('Закрыть')),
+                            ],
+                          ),
+                        ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

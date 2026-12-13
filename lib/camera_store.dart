@@ -320,14 +320,16 @@ class CameraStore extends ChangeNotifier {
     final now = DateTime.now();
     for (final s in List<CamSource>.from(sources)) {
       if (!s.enabled || busy.contains(s.id)) continue;
-      if (now.difference(_lastTry[s.id] ?? DateTime.fromMillisecondsSinceEpoch(0)).inSeconds < 30) {
+      // после ошибки ждём 10 минут, чтобы не долбить упавшие серверы
+      final pause = s.error != null ? 600 : 30;
+      if (now.difference(_lastTry[s.id] ?? DateTime.fromMillisecondsSinceEpoch(0)).inSeconds < pause) {
         continue;
       }
       var due = false;
       switch (s.type) {
         case SrcType.osmNear:
           due = _nearLat == null ||
-              (_data[s.id] ?? const <Hazard>[]).isEmpty ||
+              s.error != null ||
               distanceM(_nearLat!, _nearLon!, lat, lon) > radiusKm * 1000 * 0.6;
         case SrcType.osmCountry:
         case SrcType.url:

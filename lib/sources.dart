@@ -18,7 +18,6 @@ class Overpass {
     'https://overpass.private.coffee/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-    'https://overpass.openstreetmap.fr/api/interpreter',
   ];
 
   static Future<Map<String, dynamic>> run(String query,
@@ -41,7 +40,7 @@ class Overpass {
             .timeout(Duration(seconds: timeoutSec));
         if (r.statusCode != 200) {
           lastMsg = 'HTTP ${r.statusCode}'
-              '${r.statusCode == 429 ? ' (слишком часто)' : r.statusCode == 403 ? ' (запрещено)' : r.statusCode == 504 ? ' (перегружен)' : ''}';
+              '${r.statusCode == 429 ? ' (слишком часто)' : r.statusCode == 403 ? ' (запрещено)' : r.statusCode == 504 || r.statusCode == 502 ? ' (перегружен)' : ''}';
           continue;
         }
         final t = utf8.decode(r.bodyBytes);
@@ -63,7 +62,11 @@ class Overpass {
       }
     }
     if (lastMsg != null) errs.add('$prevHost: $lastMsg');
-    throw errs.isEmpty ? 'нет связи' : 'все серверы OSM отказали:\n${errs.join('\n')}';
+    throw errs.isEmpty
+        ? 'нет связи'
+        : 'Серверы OSM сейчас не отвечают (${errs.length} из ${endpoints.length}), '
+            'повторю позже. Камеры из других источников работают.\n'
+            '${errs.join('\n')}';
   }
 
   /// Короткое человеческое описание сетевой ошибки.
@@ -85,6 +88,12 @@ class Overpass {
         .replaceAll(RegExp(r'<[^>]*>'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+    if (text.contains('osm3s_osm_base') || text.contains('Dispatcher')) {
+      return 'база на сервере недоступна';
+    }
+    if (text.contains('timeout') || text.contains('Timeout')) {
+      return 'сервер перегружен';
+    }
     final i = text.indexOf('Error');
     final msg = i >= 0 ? text.substring(i) : text;
     return msg.length > 160 ? msg.substring(0, 160) : msg;
