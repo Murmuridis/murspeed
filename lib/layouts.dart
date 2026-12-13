@@ -151,3 +151,64 @@ class _RoadPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RoadPainter old) => true;
 }
+
+
+/// Новогодняя гирлянда над экраном. При превышении все огоньки красные.
+class GarlandView extends StatelessWidget {
+  const GarlandView({super.key, required this.alarm});
+  final bool alarm;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: CustomPaint(
+          painter: _GarlandPainter(alarm),
+          size: const Size(double.infinity, 70),
+        ),
+      );
+}
+
+class _GarlandPainter extends CustomPainter {
+  _GarlandPainter(this.alarm);
+  final bool alarm;
+  static const _colors = [
+    Color(0xFFFF4D4D),
+    Color(0xFFFFD23F),
+    Color(0xFF3DDC84),
+    Color(0xFF4DA3FF),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    const sag = 34.0;
+    Offset at(double t) =>
+        Offset(w * t, 8 + sag * 4 * t * (1 - t)); // провисающий провод
+    final wire = Path()..moveTo(0, 8);
+    for (var i = 1; i <= 40; i++) {
+      final p = at(i / 40);
+      wire.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+        wire,
+        Paint()
+          ..color = const Color(0xFF4B5563)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+    final n = math.max(6, (w / 44).round());
+    for (var i = 0; i < n; i++) {
+      final p = at((i + 0.5) / n);
+      final c = alarm ? const Color(0xFFFF3B3B) : _colors[i % _colors.length];
+      canvas.drawRect(Rect.fromCenter(center: p + const Offset(0, 2), width: 6, height: 6),
+          Paint()..color = const Color(0xFF4B5563));
+      final bulb = Rect.fromCenter(center: p + const Offset(0, 14), width: 14, height: 20);
+      canvas.drawOval(bulb.inflate(6),
+          Paint()
+            ..color = c.withValues(alpha: 0.25)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawOval(bulb, Paint()..color = c);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GarlandPainter old) => old.alarm != alarm;
+}

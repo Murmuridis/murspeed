@@ -98,7 +98,7 @@ class DriveController extends ChangeNotifier {
       distanceFilter: 0,
       intervalDuration: const Duration(seconds: 1),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'МурСкорость',
+        notificationTitle: 'Бродячие артисты',
         notificationText: 'Слежение за скоростью и камерами',
         enableWakeLock: true,
       ),

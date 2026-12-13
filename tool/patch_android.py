@@ -14,7 +14,7 @@ perms = [
 ]
 add = ''.join(f'    <uses-permission android:name="{x}"/>\n' for x in perms if x not in s)
 s = s.replace('<application', add + '    <application', 1)
-s = re.sub(r'android:label="[^"]*"', 'android:label="МурСкорость"', s, count=1)
+s = re.sub(r'android:label="[^"]*"', 'android:label="Бродячие артисты"', s, count=1)
 p.write_text(s, encoding='utf-8')
 print('manifest patched')
 
@@ -61,3 +61,11 @@ for name, block in (('android/build.gradle.kts', KTS), ('android/build.gradle', 
     if g.exists():
         g.write_text(block + g.read_text(encoding='utf-8'), encoding='utf-8')
         print(name, 'subprojects compileSdk 36 added')
+
+# Иконка «Кибитка»
+import shutil
+for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+    dst = pathlib.Path(f'android/app/src/main/res/mipmap-{d}/ic_launcher.png')
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(f'assets/icon/ic_launcher_{d}.png', dst)
+print('icons copied')

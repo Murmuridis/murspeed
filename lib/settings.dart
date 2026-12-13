@@ -42,6 +42,16 @@ class Settings extends ChangeNotifier {
   // отображение
   bool get analog => _b('analog', false);
   int get layout => _i('layout', 0);
+
+  /// Праздничное оформление: 0 — выкл, 1 — гирлянда всегда,
+  /// 2 — авто (гирлянда с 1 декабря по 14 января).
+  int get festive => _i('festive', 2);
+  bool get garlandNow {
+    if (festive == 1) return true;
+    if (festive == 0) return false;
+    final n = DateTime.now();
+    return n.month == 12 || (n.month == 1 && n.day <= 14);
+  }
   bool get mph => _b('mph', false);
   bool get showTrip => _b('showtrip', true);
   int get hud => _i('hud', 0);

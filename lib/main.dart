@@ -42,7 +42,7 @@ class MurSpeedApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'МурСкорость',
+      title: 'Бродячие артисты',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: Colors.black,
@@ -132,14 +132,17 @@ class _DriveScreenState extends State<DriveScreen> {
               behavior: HitTestBehavior.translucent,
               onDoubleTap: () => widget.settings.put('layout', (layout + 1) % 3),
               child: Container(
-                color: c.overLimit && layout != 1
+                color: c.overLimit && layout != 1 && !widget.settings.garlandNow
                     ? const Color(0xFF3A0A0A)
                     : Colors.black,
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
                     _statusRow(c),
-                    const SizedBox(height: 8),
+                    if (widget.settings.garlandNow)
+                      GarlandView(alarm: c.overLimit)
+                    else
+                      const SizedBox(height: 8),
                     Expanded(child: _hud(body)),
                     if (widget.settings.showTrip)
                       layout == 0

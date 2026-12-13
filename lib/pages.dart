@@ -80,6 +80,9 @@ class SettingsPage extends StatelessWidget {
         builder: (context, _) => ListView(
           children: [
             _section('Отображение'),
+            _drop('Праздничное оформление', 'festive', settings.festive,
+                {0: 'Выкл', 1: 'Гирлянда', 2: 'Авто (1.12–14.01)'},
+                sub: 'Огоньки краснеют при превышении скорости'),
             _drop('Вид экрана', 'layout', settings.layout, kLayoutNames,
                 sub: 'Двойное касание экрана переключает вид'),
             _sw('Аналоговый спидометр', 'analog', settings.analog),
