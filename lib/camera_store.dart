@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -76,6 +77,46 @@ class CamSource {
       );
 }
 
+/// Разбирает загруженные байты. Zip-архивы распаковываются: берутся файлы
+/// GPX (иначе GeoJSON, иначе CSV), файлы про заправки пропускаются.
+List<Hazard> parseBytes(Uint8List bytes, CamSource s) {
+  final isZip = bytes.length > 3 && bytes[0] == 0x50 && bytes[1] == 0x4B;
+  if (!isZip) {
+    return parseCameras(utf8.decode(bytes, allowMalformed: true),
+        sourceId: s.id, defaultKind: s.defaultKind, lonFirst: s.lonFirst);
+  }
+  final arc = ZipDecoder().decodeBytes(bytes);
+  final skip = RegExp(r'fuel|gas|station|carbur|tank', caseSensitive: false);
+  final groups = <String, List<ArchiveFile>>{'gpx': [], 'json': [], 'csv': []};
+  for (final f in arc.files) {
+    if (!f.isFile || skip.hasMatch(f.name)) continue;
+    final n = f.name.toLowerCase();
+    if (n.endsWith('.gpx')) {
+      groups['gpx']!.add(f);
+    } else if (n.endsWith('.geojson') || n.endsWith('.json')) {
+      groups['json']!.add(f);
+    } else if (n.endsWith('.csv')) {
+      groups['csv']!.add(f);
+    }
+  }
+  final chosen = groups['gpx']!.isNotEmpty
+      ? groups['gpx']!
+      : groups['json']!.isNotEmpty
+          ? groups['json']!
+          : groups['csv']!;
+  final out = <Hazard>[];
+  var n = 0;
+  for (final f in chosen) {
+    n++;
+    out.addAll(parseCameras(
+        utf8.decode(f.content as List<int>, allowMalformed: true),
+        sourceId: '${s.id}_$n',
+        defaultKind: s.defaultKind,
+        lonFirst: s.lonFirst));
+  }
+  return out;
+}
+
 /// Все источники камер: хранение на диске, обновление из сети, объединение.
 class CameraStore extends ChangeNotifier {
   CameraStore(this.prefs);
@@ -109,6 +150,16 @@ class CameraStore extends ChangeNotifier {
               id: 'osm_near',
               name: 'OpenStreetMap рядом',
               type: SrcType.osmNear));
+    }
+    if (!(prefs.getBool('presets_v1') ?? false)) {
+      sources.add(CamSource(
+        id: 'gatso',
+        name: 'Open-GATSO-POI (камеры ЕС, GPX)',
+        type: SrcType.url,
+        url: 'https://1e1.github.io/Open-GATSO-POI/RELEASES/gpx_files.zip',
+      ));
+      await prefs.setBool('presets_v1', true);
+      await _persist();
     }
     _nearLat = prefs.getDouble('near_lat');
     _nearLon = prefs.getDouble('near_lon');
@@ -215,8 +266,7 @@ class CameraStore extends ChangeNotifier {
               .timeout(const Duration(seconds: 90));
           if (r.statusCode != 200) throw 'HTTP ${r.statusCode}';
           if (r.bodyBytes.length > 40 * 1024 * 1024) throw 'файл больше 40 МБ';
-          list = parseCameras(utf8.decode(r.bodyBytes, allowMalformed: true),
-              sourceId: s.id, defaultKind: s.defaultKind, lonFirst: s.lonFirst);
+          list = parseBytes(r.bodyBytes, s);
           if (list.isEmpty) throw 'в файле нет точек (проверь формат)';
         case SrcType.file:
           return;
@@ -241,8 +291,7 @@ class CameraStore extends ChangeNotifier {
   /// Импорт из файла: разбираем сразу, возвращаем ошибку или null.
   Future<String?> addFile(CamSource s, Uint8List bytes) async {
     try {
-      final list = parseCameras(utf8.decode(bytes, allowMalformed: true),
-          sourceId: s.id, defaultKind: s.defaultKind, lonFirst: s.lonFirst);
+      final list = parseBytes(bytes, s);
       if (list.isEmpty) return 'в файле нет точек (проверь формат)';
       _data[s.id] = list;
       await _save(s.id);
@@ -283,10 +332,9 @@ class CameraStore extends ChangeNotifier {
         case SrcType.osmCountry:
         case SrcType.url:
           due = s.auto &&
-              days > 0 &&
               !_autoTried.contains(s.id) &&
-              s.updated != null &&
-              now.difference(s.updated!).inDays >= days;
+              (s.updated == null ||
+                  (days > 0 && now.difference(s.updated!).inDays >= days));
         case SrcType.file:
           due = false;
       }
