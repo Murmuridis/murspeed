@@ -64,12 +64,39 @@ class DriveController extends ChangeNotifier {
   double get radarRange => settings.radarRange.toDouble();
   int? get limit => limits.limit;
 
-  bool get overLimit {
+  /// Насколько превышено ограничение (км/ч), или null, если ограничения нет.
+  double? get excess {
     final l = limit;
-    final byRoad = l != null && speedKmh > l + settings.tolerance;
     final cl = settings.customLimit;
-    final byCustom = cl > 0 && speedKmh > cl;
-    return byRoad || byCustom;
+    double? e;
+    if (l != null) e = speedKmh - l;
+    if (cl > 0) {
+      final c = speedKmh - cl;
+      e = e == null ? c : math.max(e, c);
+    }
+    return e;
+  }
+
+  /// Ступень превышения: 0 — норма, 1 — лёгкое (цифра красная),
+  /// 2 — сильное (красный фон и сигнал).
+  int get overLevel {
+    final e = excess;
+    if (e == null || speedKmh < 5) return 0;
+    if (e > settings.majorOver) return 2;
+    if (e > settings.tolerance) return 1;
+    return 0;
+  }
+
+  bool get overLimit => overLevel >= 1;
+  bool get overMajor => overLevel >= 2;
+
+  /// Опасности впереди по ходу движения, ближайшие сначала (для «Ленты»).
+  List<Blip> get ahead {
+    final list = blips
+        .where((b) => heading == null || b.rel.abs() <= 60)
+        .toList()
+      ..sort((a, b) => a.dist.compareTo(b.dist));
+    return list.take(5).toList();
   }
 
   void toggleMute() {
@@ -253,7 +280,7 @@ class DriveController extends ChangeNotifier {
   }
 
   void _overspeed() {
-    if (!settings.overspeedAlert || muted || !overLimit) return;
+    if (!settings.overspeedAlert || muted || !overMajor) return;
     final now = DateTime.now();
     if (now.difference(_lastOver).inSeconds < 12) return;
     if (now.difference(_lastHaz).inSeconds < 8) return;

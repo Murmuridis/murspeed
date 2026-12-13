@@ -12,9 +12,20 @@ perms = [
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.WAKE_LOCK',
     'android.permission.REQUEST_INSTALL_PACKAGES',
+    'android.permission.SYSTEM_ALERT_WINDOW',
+    'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
 ]
 add = ''.join(f'    <uses-permission android:name="{x}"/>\n' for x in perms if x not in s)
 s = s.replace('<application', add + '    <application', 1)
+SERVICE = (
+    '        <service android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"\n'
+    '            android:exported="false" android:foregroundServiceType="specialUse">\n'
+    '            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"\n'
+    '                android:value="Speed and camera bubble over navigation apps"/>\n'
+    '        </service>\n'
+)
+if 'OverlayService' not in s:
+    s = s.replace('</application>', SERVICE + '    </application>', 1)
 s = re.sub(r'android:label="[^"]*"', 'android:label="Бродячие артисты"', s, count=1)
 p.write_text(s, encoding='utf-8')
 print('manifest patched')

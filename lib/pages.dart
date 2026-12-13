@@ -5,6 +5,7 @@ import 'camera_store.dart';
 import 'drive.dart';
 import 'models.dart';
 import 'parsers.dart';
+import 'bubble.dart';
 import 'layouts.dart';
 import 'settings.dart';
 import 'updater.dart';
@@ -89,6 +90,17 @@ class SettingsPage extends StatelessWidget {
             _drop('Вид экрана', 'layout', settings.layout, kLayoutNames,
                 sub: 'Двойное касание экрана переключает вид'),
             _sw('Аналоговый спидометр', 'analog', settings.analog),
+            SwitchListTile(
+              title: const Text('Пузырь поверх навигатора'),
+              subtitle: const Text('Когда сворачиваешь приложение, знак, скорость '
+                  'и ближайшая камера висят поверх Waze или Google Maps. '
+                  'Пузырь можно перетаскивать'),
+              value: settings.bubble,
+              onChanged: (v) async {
+                if (v && !await BubbleBridge.ensurePermission()) return;
+                settings.put('bubble', v);
+              },
+            ),
             _sw('Радар: север вверху', 'northup', settings.northUp,
                 sub: 'Выкл — радар поворачивается по ходу движения'),
             _sw('Компас на стоянке', 'compass', settings.compass,
@@ -139,10 +151,12 @@ class SettingsPage extends StatelessWidget {
             for (final k in HazardKind.values)
               _sw(kindName(k), 'kind_${k.name}', settings.kindOn(k)),
             _section('Скорость'),
-            _sw('Сигнал при превышении', 'overalert', settings.overspeedAlert,
+            _sw('Сигнал при сильном превышении', 'overalert', settings.overspeedAlert,
                 sub: 'Повторяется каждые 12 с, пока не снизишь скорость'),
-            _slider('Допуск сверх ограничения', 'tol', settings.tolerance, 0,
-                15, 1, settings.mph ? 'км/ч' : 'км/ч'),
+            _slider('Лёгкое превышение (цифра красная) от +', 'tol',
+                settings.tolerance, 0, 15, 1, 'км/ч'),
+            _slider('Сильное превышение (красный фон, сигнал) от +', 'major',
+                settings.majorOver, 5, 30, 1, 'км/ч'),
             _slider('Свой порог (0 = выкл)', 'customlimit',
                 settings.customLimit, 0, 200, 10, 'км/ч'),
             if (upd != null) ...[

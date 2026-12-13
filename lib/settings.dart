@@ -37,6 +37,9 @@ class Settings extends ChangeNotifier {
   // скорость
   bool get overspeedAlert => _b('overalert', true);
   int get tolerance => _i('tol', 2);
+
+  /// Порог сильного превышения (красный фон и сигнал), км/ч сверх ограничения.
+  int get majorOver => _i('major', 10);
   int get customLimit => _i('customlimit', 0);
 
   // отображение
@@ -48,6 +51,9 @@ class Settings extends ChangeNotifier {
 
   /// Радар: север всегда вверху (иначе — по ходу движения).
   bool get northUp => _b('northup', false);
+
+  /// Пузырь со скоростью поверх других приложений, когда «Артисты» в фоне.
+  bool get bubble => _b('bubble', false);
 
   /// Праздничное оформление: 0 — выкл, 1 — гирлянда всегда,
   /// 2 — авто (гирлянда с 1 декабря по 14 января).

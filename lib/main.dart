@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'alerts.dart';
 import 'camera_store.dart';
+import 'bubble.dart';
 import 'drive.dart';
 import 'layouts.dart';
 import 'models.dart';
@@ -16,6 +17,10 @@ import 'settings.dart';
 import 'sources.dart';
 import 'updater.dart';
 import 'widgets.dart';
+
+/// Точка входа окна поверх других приложений (её ищет flutter_overlay_window).
+@pragma('vm:entry-point')
+void overlayMain() => bubbleMain();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,11 +79,31 @@ class DriveScreen extends StatefulWidget {
   State<DriveScreen> createState() => _DriveScreenState();
 }
 
-class _DriveScreenState extends State<DriveScreen> {
+class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
+  late final BubbleBridge _bubble = BubbleBridge(widget.ctrl, widget.settings);
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.ctrl.addListener(_bubble.tick);
     _boot();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.ctrl.removeListener(_bubble.tick);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _bubble.onBackground();
+    } else if (state == AppLifecycleState.resumed) {
+      _bubble.onForeground();
+    }
   }
 
   Future<void> _boot() async {
@@ -138,13 +163,14 @@ class _DriveScreenState extends State<DriveScreen> {
             final body = switch (layout) {
               1 => _horizon(c, landscape),
               2 => _cockpit(c, landscape),
+              3 => _feed(c, landscape),
               _ => _classic(c, landscape),
             };
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onDoubleTap: () => widget.settings.put('layout', (layout + 1) % 3),
+              onDoubleTap: () => widget.settings.put('layout', (layout + 1) % 4),
               child: Container(
-                color: c.overLimit && layout != 1 && !widget.settings.garlandNow
+                color: c.overMajor && layout != 1 && !widget.settings.garlandNow
                     ? const Color(0xFF3A0A0A)
                     : Colors.black,
                 padding: const EdgeInsets.all(12),
@@ -245,6 +271,23 @@ class _DriveScreenState extends State<DriveScreen> {
       bar,
       const SizedBox(height: 10),
       Expanded(flex: 4, child: road),
+    ]);
+  }
+
+  /// 9 · Лента: скорость сверху, ниже ближайшие опасности списком.
+  Widget _feed(DriveController c, bool landscape) {
+    final list = FeedList(c: c, mph: widget.settings.mph);
+    if (landscape) {
+      return Row(children: [
+        Expanded(flex: 4, child: _speedBlock(c)),
+        const SizedBox(width: 12),
+        Expanded(flex: 5, child: list),
+      ]);
+    }
+    return Column(children: [
+      Expanded(flex: 2, child: _speedBlock(c)),
+      const SizedBox(height: 10),
+      Expanded(flex: 4, child: list),
     ]);
   }
 

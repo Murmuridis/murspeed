@@ -7,11 +7,17 @@ import 'models.dart';
 import 'widgets.dart';
 
 /// Виды главного экрана.
-const kLayoutNames = {0: 'Классика', 1: 'Горизонт', 2: 'Кокпит с радаром'};
+const kLayoutNames = {
+  0: 'Классика',
+  1: 'Горизонт',
+  2: 'Кокпит с радаром',
+  3: 'Лента опасностей',
+};
 
 /// Цвет полосы горизонта: зелёный — норма, жёлтый — камера рядом,
 /// оранжевый — превышение.
 Color horizonColor(DriveController c) {
+  if (c.overMajor) return const Color(0xFFE53935);
   if (c.overLimit) return const Color(0xFFFF8F00);
   if (c.target != null) return const Color(0xFFFFD54F);
   return const Color(0xFF43A047);
@@ -211,4 +217,110 @@ class _GarlandPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GarlandPainter old) => old.alarm != alarm;
+}
+
+
+IconData kindIcon(HazardKind k) => switch (k) {
+      HazardKind.redLight => Icons.traffic,
+      HazardKind.average => Icons.linear_scale,
+      HazardKind.police => Icons.local_police,
+      HazardKind.camera => Icons.camera_alt,
+    };
+
+String fmtDist(double m) =>
+    m < 1000 ? '${(m / 10).round() * 10} м' : '${(m / 1000).toStringAsFixed(1).replaceAll('.', ',')} км';
+
+/// «Лента опасностей»: ближайшие камеры впереди, первая выделена.
+class FeedList extends StatelessWidget {
+  const FeedList({super.key, required this.c, required this.mph});
+  final DriveController c;
+  final bool mph;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = c.ahead;
+    if (items.isEmpty) {
+      return const Center(
+        child: Text('Впереди чисто',
+            style: TextStyle(fontSize: 22, color: Colors.white54)),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('ВПЕРЕДИ',
+              style: TextStyle(
+                  fontSize: 13,
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white54)),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: EdgeInsets.zero,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (_, i) {
+              final b = items[i];
+              final h = b.hazard;
+              final first = i == 0;
+              final col = kindColor(h.kind);
+              final lim = h.maxspeed == null
+                  ? ''
+                  : ' · ограничение ${mph ? (h.maxspeed! * 0.621371).round() : h.maxspeed}';
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: first ? const Color(0xFF1D1408) : const Color(0xFF13171C),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                      color: first ? const Color(0xFFFF9F1C) : const Color(0xFF232A33),
+                      width: first ? 2 : 1),
+                ),
+                child: Row(children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                        color: col, borderRadius: BorderRadius.circular(12)),
+                    child: Icon(kindIcon(h.kind), color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.labelOf(h),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w600)),
+                        Text('${_side(b.rel)}$lim',
+                            style: const TextStyle(
+                                fontSize: 13, color: Colors.white54)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(fmtDist(b.dist),
+                      style: TextStyle(
+                          fontSize: first ? 26 : 19,
+                          fontWeight: FontWeight.w800,
+                          color: first ? const Color(0xFFFF9F1C) : Colors.white)),
+                ]),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _side(double rel) {
+    if (rel.abs() <= 15) return 'прямо';
+    if (rel.abs() >= 120) return 'позади';
+    return rel > 0 ? 'справа' : 'слева';
+  }
 }
