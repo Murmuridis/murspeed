@@ -1,0 +1,21 @@
+name: murspeed
+description: МурСкорость — скорость и предупреждения о камерах (OpenStreetMap + Waze).
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  geolocator: ^14.0.0
+  flutter_tts: ^4.2.0
+  audioplayers: ^6.1.0
+  wakelock_plus: ^1.2.0
+  shared_preferences: ^2.3.0
+  http: ^1.2.0
+  permission_handler: ^11.3.0
+
+flutter:
+  uses-material-design: true
