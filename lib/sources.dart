@@ -5,26 +5,39 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 import 'parsers.dart';
 
-const kUserAgent = 'MurSpeed/1.1 (personal Android app)';
+const kUserAgent =
+    'MurSpeed/1.2 (Android; +https://github.com/Murmuridis/murspeed)';
 
 /// Запросы к Overpass API (данные OpenStreetMap). Если один сервер недоступен
 /// или отвечает ошибкой, пробуется следующий.
 class Overpass {
   static const endpoints = [
+    'https://overpass-api.de/api/interpreter',
+    'https://lz4.overpass-api.de/api/interpreter',
+    'https://z.overpass-api.de/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass-api.de/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     'https://overpass.openstreetmap.fr/api/interpreter',
   ];
 
   static Future<Map<String, dynamic>> run(String query,
       {int timeoutSec = 30}) async {
+    final errs = <String>[];
     String? lastMsg;
+    String prevHost = '';
     for (final url in endpoints) {
+      if (lastMsg != null) errs.add('$prevHost: $lastMsg');
+      lastMsg = null;
+      prevHost = Uri.parse(url).host;
       try {
         final r = await http
             .post(Uri.parse(url),
-                headers: {'User-Agent': kUserAgent}, body: {'data': query})
+                headers: {
+                  'User-Agent': kUserAgent,
+                  'Accept': 'application/json',
+                },
+                body: {'data': query})
             .timeout(Duration(seconds: timeoutSec));
         if (r.statusCode != 200) {
           lastMsg = 'HTTP ${r.statusCode}';
@@ -48,7 +61,8 @@ class Overpass {
         lastMsg = e.toString();
       }
     }
-    throw lastMsg ?? 'нет связи';
+    if (lastMsg != null) errs.add('$prevHost: $lastMsg');
+    throw errs.isEmpty ? 'нет связи' : 'все серверы OSM отказали (${errs.join('; ')})';
   }
 
   static String _htmlError(String head) {
