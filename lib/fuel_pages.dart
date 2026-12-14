@@ -166,8 +166,8 @@ class StationTile extends StatelessWidget {
 Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
   final hint = Theme.of(context).hintColor;
   final checkUrl = switch (s.c) {
-    'NL' => 'https://www.anwb.nl/auto/brandstof',
-    'BE' => 'https://www.carbu.com/belgique/',
+    'NL' || 'BE' =>
+      'https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat}&longitude=${s.lng}&zoom=16&expoints=rp_map',
     'DE' => 'https://www.clever-tanken.de/',
     _ => 'https://www.prix-carburants.gouv.fr/',
   };
@@ -229,7 +229,7 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                   child: Text('Проверить цену:', style: TextStyle(fontSize: 13)),
                 ),
                 for (final l in [
-                  ('сайт', checkUrl),
+                  (s.c == 'NL' || s.c == 'BE' ? 'карта ANWB' : 'сайт', checkUrl),
                   if (s.c == 'BE') ('Petromap', 'https://petromap.eu/country/be'),
                   if (s.c == 'BE') ('FuelRadar', 'https://fuelradar.be/'),
                   ('Google Maps',
