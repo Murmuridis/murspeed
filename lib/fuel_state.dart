@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -11,7 +12,7 @@ final kDefaultPlace = Place(51.6167, 5.5486, 'Veghel (по умолчанию)')
 
 class FuelState extends ChangeNotifier {
   FuelState(this.prefs) {
-    fuel = prefs.getString('fuel_fuel') ?? '95';
+    fuel = 'e10'; // приложение показывает только 95 E10
     radius = prefs.getInt('fuel_r') ?? 10;
     sortByDist = prefs.getBool('fuel_sortDist') ?? false;
     nav = prefs.getString('fuel_nav') ?? 'ask';
@@ -27,7 +28,7 @@ class FuelState extends ChangeNotifier {
 
   final SharedPreferences prefs;
 
-  late String fuel; // 95 | e10 | e5
+  late String fuel; // всегда e10
   late int radius;
   late bool sortByDist;
   late String nav; // ask | waze | google
@@ -42,10 +43,59 @@ class FuelState extends ChangeNotifier {
 
   static const radii = [5, 10, 15, 25, 50];
 
-  void setFuel(String v) {
-    fuel = v;
-    prefs.setString('fuel_fuel', v);
-    load();
+  // ---- карта: область, на которую сдвинули карту, и фильтр по категории цены ----
+  StationsResult? mapData;
+  bool areaLoading = false;
+  double? _aLat, _aLng;
+  int? _aR;
+
+  /// null — все станции, 0 — дёшево, 1 — средне, 2 — дорого.
+  int? mapTier;
+
+  void setMapTier(int? v) {
+    mapTier = v;
+    notifyListeners();
+  }
+
+  List<Station> get mapStations => (mapData ?? data)?.stations ?? const [];
+
+  static double _km(double lat1, double lng1, double lat2, double lng2) {
+    const r = 6371.0;
+    double rad(double d) => d * math.pi / 180;
+    final a = math.pow(math.sin(rad(lat2 - lat1) / 2), 2) +
+        math.cos(rad(lat1)) *
+            math.cos(rad(lat2)) *
+            math.pow(math.sin(rad(lng2 - lng1) / 2), 2);
+    return 2 * r * math.asin(math.min(1, math.sqrt(a)));
+  }
+
+  /// Подгружает станции для области, на которую сдвинули карту.
+  /// Не перезагружает, если центр почти не сдвинулся и масштаб тот же.
+  Future<void> loadArea(double lat, double lng, int r) async {
+    if (areaLoading) return;
+    if (_aLat != null &&
+        _km(lat, lng, _aLat!, _aLng!) < _aR! * 0.3 &&
+        (r - _aR!).abs() <= _aR! * 0.3) {
+      return;
+    }
+    areaLoading = true;
+    notifyListeners();
+    try {
+      mapData = await Api.stations(lat, lng, r, 'e10');
+      _aLat = lat;
+      _aLng = lng;
+      _aR = r;
+    } catch (_) {
+      // оставляем прежние станции
+    } finally {
+      areaLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void _resetArea() {
+    mapData = null;
+    _aLat = _aLng = _aR = null;
   }
 
   void setRadius(int v) {
@@ -112,6 +162,7 @@ class FuelState extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    _resetArea();
     loading = true;
     error = null;
     notice = null;
@@ -144,8 +195,11 @@ class FuelState extends ChangeNotifier {
   }
 
   /// Оценка цены: 0 — дёшево, 1 — средне, 2 — дорого, -1 — нет цены.
-  int Function(double?) get tier {
-    final ps = priced.map((s) => s.price!).toList()..sort();
+  int Function(double?) get tier => tierFor(priced);
+
+  /// То же для произвольного списка станций (например, видимой области карты).
+  int Function(double?) tierFor(List<Station> list) {
+    final ps = list.where((s) => s.price != null).map((s) => s.price!).toList()..sort();
     if (ps.isEmpty) return (_) => -1;
     double q(double f) =>
         ps[(f * ps.length).floor().clamp(0, ps.length - 1)];
@@ -155,10 +209,10 @@ class FuelState extends ChangeNotifier {
 
   /// Оценка станции: для индикативных цен ANWB берём уровень ANWB (как на их карте),
   /// иначе — по месту цены среди станций в списке.
-  int tierOf(Station s) {
+  int tierOf(Station s, [int Function(double?)? fn]) {
     if (!s.exact && s.price != null && s.tier != null && s.tier! >= 1 && s.tier! <= 3) {
       return s.tier! - 1;
     }
-    return tier(s.price);
+    return (fn ?? tier)(s.price);
   }
 }

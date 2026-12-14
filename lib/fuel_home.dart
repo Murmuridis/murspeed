@@ -84,7 +84,7 @@ class _FuelHomeState extends State<FuelHome> {
             foregroundColor: Colors.white,
             toolbarHeight: 48,
             titleSpacing: 12,
-            title: const Text('Бензин 95',
+            title: const Text('Бензин E10',
                 style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
               Padding(

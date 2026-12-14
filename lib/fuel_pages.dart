@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,17 +39,6 @@ class ControlsBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: '95', label: Text('95 любой')),
-              ButtonSegment(value: 'e10', label: Text('95 E10')),
-              ButtonSegment(value: 'e5', label: Text('95 E5')),
-            ],
-            selected: {st.fuel},
-            onSelectionChanged: (s) => st.setFuel(s.first),
-          ),
-          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -748,28 +738,118 @@ class NearPage extends StatelessWidget {
 
 // ---------------- Карта ----------------
 
-class MapPage extends StatelessWidget {
+class MapPage extends StatefulWidget {
   const MapPage({super.key, required this.st});
   final FuelState st;
 
   @override
+  State<MapPage> createState() => _MapPageState();
+}
+
+class _MapPageState extends State<MapPage> {
+  final _ctl = MapController();
+  Timer? _debounce;
+  double? _cLat, _cLng;
+
+  FuelState get st => widget.st;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  double _zoomFor(int radiusKm) => 14 - math.log(radiusKm / 2.5) / math.ln2;
+
+  @override
+  void didUpdateWidget(MapPage old) {
+    super.didUpdateWidget(old);
+    _followCenter();
+  }
+
+  /// Карта едет к новому месту только когда пользователь выбрал его сам
+  /// (кнопка «Рядом со мной», выбор места, смена радиуса), а не при прокрутке.
+  void _followCenter() {
+    final c = st.center;
+    if (c == null || (c.lat == _cLat && c.lng == _cLng)) return;
+    final first = _cLat == null;
+    _cLat = c.lat;
+    _cLng = c.lng;
+    if (first) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        _ctl.move(LatLng(c.lat, c.lng), _zoomFor(st.radius));
+      } catch (_) {}
+    });
+  }
+
+  void _onMoved(MapCamera cam, bool byGesture) {
+    if (!byGesture) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 700), () {
+      final c = cam.center;
+      final ne = cam.visibleBounds.northEast;
+      final km = const Distance().as(LengthUnit.Kilometer, c, ne);
+      final r = (km * 0.9).ceil().clamp(3, 25);
+      st.loadArea(c.latitude, c.longitude, r);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = st.center ?? kDefaultPlace;
+    if (_cLat == null) {
+      _cLat = c.lat;
+      _cLng = c.lng;
+    }
     final center = LatLng(c.lat, c.lng);
-    final dLat = st.radius / 111.0;
-    final bounds = LatLngBounds(
-      LatLng(c.lat - dLat, c.lng - dLat * 1.6),
-      LatLng(c.lat + dLat, c.lng + dLat * 1.6),
-    );
-    final list = st.stations.reversed.toList(); // дешёвые рисуются сверху
+    final all = st.mapStations;
+    final tfn = st.tierFor(all.where((s) => s.price != null).toList());
+    int tierOfS(Station s) => st.tierOf(s, tfn);
+    final counts = [0, 0, 0];
+    for (final s in all) {
+      if (s.price == null) continue;
+      final t = tierOfS(s);
+      if (t >= 0 && t < 3) counts[t]++;
+    }
+    final sel = st.mapTier;
+    final list = all
+        .where((s) => sel == null || (s.price != null && tierOfS(s) == sel))
+        .toList()
+        .reversed
+        .toList(); // дешёвые рисуются сверху
     final dark = Theme.of(context).brightness == Brightness.dark;
+
+    Widget legend(String label, Color color, int idx) {
+      final on = sel == idx;
+      final dim = sel != null && !on;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => st.setMapTier(on ? null : idx),
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 150),
+          opacity: dim ? 0.4 : 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: on ? color.withOpacity(0.18) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: on ? color : Colors.transparent, width: 1.5),
+            ),
+            child: Text('● $label ${counts[idx]}',
+                style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+          ),
+        ),
+      );
+    }
+
     return Stack(children: [
       FlutterMap(
-        key: ValueKey('${c.lat},${c.lng},${st.radius}'),
+        mapController: _ctl,
         options: MapOptions(
           initialCenter: center,
-          initialCameraFit: CameraFit.bounds(
-              bounds: bounds, padding: const EdgeInsets.all(16)),
+          initialZoom: _zoomFor(st.radius),
+          onPositionChanged: (cam, byGesture) => _onMoved(cam, byGesture),
         ),
         children: [
           TileLayer(
@@ -795,7 +875,7 @@ class MapPage extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: GestureDetector(
                   onTap: () => showStationSheet(context, st, s),
-                  child: _Pin(s: s, color: tierColor(context, st.tierOf(s)), dark: dark),
+                  child: _Pin(s: s, color: tierColor(context, tierOfS(s)), dark: dark),
                 ),
               ),
             Marker(
@@ -819,21 +899,20 @@ class MapPage extends StatelessWidget {
           ]),
         ],
       ),
-      if (st.loading) const LinearProgressIndicator(),
+      if (st.loading || st.areaLoading) const LinearProgressIndicator(),
       Positioned(
         left: 10,
         right: 10,
         top: 10,
         child: Card(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: const [
-                Text('● дёшево', style: TextStyle(color: kFuelGood)),
-                Text('● средне', style: TextStyle(color: kFuelMid)),
-                Text('● дорого', style: TextStyle(color: kFuelBad)),
-                Text('┄ ≈ индикат.', style: TextStyle(color: kFuelApprox)),
+              children: [
+                legend('дёшево', kFuelGood, 0),
+                legend('средне', kFuelMid, 1),
+                legend('дорого', kFuelBad, 2),
               ],
             ),
           ),
