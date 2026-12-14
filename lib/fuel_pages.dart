@@ -209,7 +209,7 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                 else if (s.price != null)
                   ApproxBadge(
                       text:
-                          '≈ индикативная цена: ANWB ${fmtPrice(s.priceRaw)} + 0,25 €')
+                          '≈ индикативная цена: ANWB ${fmtPrice(s.priceRaw)} + ${(s.markup ?? 0.15).toString().replaceAll('.', ',')} €')
                 else
                   const ApproxBadge(text: 'цены нет'),
                 if (s.upd != null) Text(ago(s.upd), style: TextStyle(color: hint)),
@@ -232,8 +232,8 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                   (s.c == 'NL' || s.c == 'BE' ? 'карта ANWB' : 'сайт', checkUrl),
                   if (s.c == 'BE') ('Petromap', 'https://petromap.eu/country/be'),
                   if (s.c == 'BE') ('FuelRadar', 'https://fuelradar.be/'),
-                  ('Google Maps',
-                      'https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}'),
+                  ('цена в Google Maps',
+                      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent([s.name, s.addr].where((e) => e.isNotEmpty).join(', '))}'),
                 ])
                   TextButton(
                     style: TextButton.styleFrom(
@@ -557,7 +557,7 @@ class BestPage extends StatelessWidget {
             title: Text(
                 'Возможно дешевле: ${fmtPrice(a.price)} — ${a.flag} ${a.name}, ${fmtKm(a.dist)}'),
             subtitle: const Text(
-                'Данные ANWB + 0,25 €, это не настоящая цена. Проверьте на месте.'),
+                'Данные ANWB с поправкой, это не настоящая цена. Проверьте на месте.'),
             onTap: () => showStationSheet(context, st, a),
           ),
         ));
@@ -624,7 +624,7 @@ class BestPage extends StatelessWidget {
     children.add(Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Text(
-          'Франция и Германия — официальные цены. Нидерланды и Бельгия — индикативные цены: данные карты ANWB + 0,25 € (ANWB искажает цены для сторонних запросов).',
+          'Франция и Германия — официальные цены. Нидерланды и Бельгия — индикативные цены: данные карты ANWB с поправкой (NL +0,15 €, BE +0,07 €; ANWB искажает цены для сторонних запросов).',
           style: TextStyle(color: hint, fontSize: 12.5)),
     ));
     return Column(children: children);
@@ -959,7 +959,7 @@ class MorePage extends StatelessWidget {
                 const SizedBox(height: 6),
                 note('🇫🇷 Франция — prix-carburants.gouv.fr, Licence Ouverte 2.0, обновление каждые 10 минут.'),
                 note('🇩🇪 Германия — Tankerkönig / MTS-K Bundeskartellamt, CC BY 4.0, в реальном времени, радиус до 25 км.'),
-                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем индикативные цены: данные карты ANWB + 0,25 € (в Бельгии не выше официального максимума) и официальные данные: средняя цена CBS (NL), максимальная цена FOD Economie (BE).'),
+                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем индикативные цены: данные карты ANWB с поправкой NL +0,15 € / BE +0,07 € (в Бельгии не выше официального максимума) и официальные данные: средняя цена CBS (NL), максимальная цена FOD Economie (BE).'),
                 note('Карта и поиск мест — © OpenStreetMap.'),
                 TextButton.icon(
                   onPressed: () => launchUrl(Uri.parse(kApiBase),

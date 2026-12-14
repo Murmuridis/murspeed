@@ -43,6 +43,7 @@ class Station {
     required this.dist,
     required this.open,
     this.priceRaw,
+    this.markup,
   });
 
   final String id;
@@ -62,6 +63,7 @@ class Station {
 
   /// Цена ANWB до надбавки +0,25 € (только для индикативных цен).
   final double? priceRaw;
+  final double? markup;
 
   factory Station.fromJson(Map<String, dynamic> j) => Station(
         id: (j['id'] ?? '').toString(),
@@ -79,6 +81,7 @@ class Station {
         dist: _d(j['dist']) ?? 0,
         open: j['open'] is bool ? j['open'] as bool : null,
         priceRaw: _d(j['priceRaw']),
+        markup: _d(j['markup']),
       );
 
   String get flag => kFlags[c] ?? '';
