@@ -163,11 +163,23 @@ class StationTile extends StatelessWidget {
   }
 }
 
+/// Страницы ANWB открываем во вкладке браузера внутри приложения (Custom Tabs):
+/// так ссылка не перехватывается приложением ANWB и карта открывается ровно в указанной точке.
+Future<void> openCheckLink(String url) async {
+  final u = Uri.parse(url);
+  if (u.host.endsWith('anwb.nl')) {
+    try {
+      if (await launchUrl(u, mode: LaunchMode.inAppBrowserView)) return;
+    } catch (_) {}
+  }
+  await launchUrl(u, mode: LaunchMode.externalApplication);
+}
+
 Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
   final hint = Theme.of(context).hintColor;
   final checkUrl = switch (s.c) {
     'NL' || 'BE' =>
-      'https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat}&longitude=${s.lng}&zoom=16&expoints=rp_map',
+      'https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat.toStringAsFixed(6)}&longitude=${s.lng.toStringAsFixed(6)}&zoom=16&expoints=rp_map',
     'DE' => 'https://www.clever-tanken.de/',
     _ => 'https://www.prix-carburants.gouv.fr/',
   };
@@ -239,8 +251,7 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                     style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 6)),
-                    onPressed: () => launchUrl(Uri.parse(l.$2),
-                        mode: LaunchMode.externalApplication),
+                    onPressed: () => openCheckLink(l.$2),
                     child: Text(l.$1),
                   ),
               ]),
