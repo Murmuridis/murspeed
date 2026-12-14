@@ -36,6 +36,15 @@ class UpdateService extends ChangeNotifier {
   String? error;
   DateTime? lastCheck;
 
+  /// Автоматически скачивать новую сборку и открывать установщик (при запуске).
+  bool get autoInstall => prefs.getBool('upd_auto') ?? true;
+  Future<void> setAutoInstall(bool v) async {
+    await prefs.setBool('upd_auto', v);
+    notifyListeners();
+  }
+
+  int get _offeredBuild => prefs.getInt('upd_offered') ?? 0;
+
   bool get available =>
       remoteBuild != null && currentBuild > 0 && remoteBuild! > currentBuild;
 
@@ -52,7 +61,16 @@ class UpdateService extends ChangeNotifier {
     // проверяем сами не чаще раза в 6 часов
     if (lastCheck == null ||
         DateTime.now().difference(lastCheck!).inHours >= 6) {
-      unawaited(check());
+      unawaited(_autoRun());
+    }
+  }
+
+  Future<void> _autoRun() async {
+    await check();
+    // Android всё равно спросит подтверждение установки; предлагаем одну сборку один раз.
+    if (autoInstall && available && apkUrl != null && remoteBuild! > _offeredBuild) {
+      await prefs.setInt('upd_offered', remoteBuild!);
+      await downloadAndInstall();
     }
   }
 
@@ -211,7 +229,16 @@ class UpdatePage extends StatelessWidget {
                 Text('⚠ ${upd.error}',
                     style: const TextStyle(color: Colors.orangeAccent)),
               ],
-              const SizedBox(height: 28),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Обновлять автоматически'),
+                subtitle: const Text(
+                    'При запуске приложение проверяет новую сборку, скачивает её и открывает установщик Android — останется нажать «Установить».'),
+                value: upd.autoInstall,
+                onChanged: upd.setAutoInstall,
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'При первой установке Android спросит разрешение '
                 '«Установка из этого источника» — включи его для приложения. '

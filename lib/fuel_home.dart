@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'fuel_pages.dart';
 import 'fuel_state.dart';
+import 'updater.dart';
 
 /// Раздел «Бензин»: лучшая цена, заправки рядом, карта, настройки.
 class FuelHome extends StatefulWidget {
-  const FuelHome({super.key, required this.st, required this.active});
+  const FuelHome({super.key, required this.st, required this.active, this.upd});
   final FuelState st;
+  final UpdateService? upd;
 
   /// true, когда вкладка открыта: цены грузятся при первом показе.
   final bool active;
@@ -113,7 +115,7 @@ class _FuelHomeState extends State<FuelHome> {
               BestPage(st: st),
               NearPage(st: st),
               _tab == 2 ? MapPage(st: st) : const SizedBox(),
-              MorePage(st: st),
+              MorePage(st: st, upd: widget.upd),
             ],
           ),
           bottomNavigationBar: NavigationBar(

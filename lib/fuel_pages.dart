@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'fuel_api.dart';
 import 'fuel_nav.dart';
 import 'fuel_state.dart';
+import 'updater.dart';
 
 const kFuelGreen = Color(0xFF0F3D2E);
 const kFuelAmber = Color(0xFFF2A900);
@@ -861,8 +862,9 @@ class _Pin extends StatelessWidget {
 // ---------------- Ещё ----------------
 
 class MorePage extends StatelessWidget {
-  const MorePage({super.key, required this.st});
+  const MorePage({super.key, required this.st, this.upd});
   final FuelState st;
+  final UpdateService? upd;
 
   @override
   Widget build(BuildContext context) {
@@ -902,6 +904,22 @@ class MorePage extends StatelessWidget {
               title: const Text('Обновить цены'),
               onTap: st.load,
             ),
+            if (upd != null)
+              ListenableBuilder(
+                listenable: upd!,
+                builder: (context, _) => ListTile(
+                leading: const Icon(Icons.system_update),
+                title: const Text('Обновление приложения'),
+                subtitle: Text(upd!.available
+                    ? 'Доступна новая сборка ${upd!.remoteBuild}'
+                    : 'Версия ${upd!.currentVersion} (сборка ${upd!.currentBuild})'),
+                trailing: upd!.available
+                    ? const Icon(Icons.fiber_new, color: Colors.orangeAccent)
+                    : const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => UpdatePage(upd: upd!))),
+              ),
+              ),
           ]),
         ),
         Card(

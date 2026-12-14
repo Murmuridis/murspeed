@@ -104,7 +104,7 @@ class _HomeShellState extends State<HomeShell> {
               settings: widget.settings,
               store: widget.store,
               upd: widget.upd),
-          FuelHome(st: widget.fuel, active: _tab == 1),
+          FuelHome(st: widget.fuel, active: _tab == 1, upd: widget.upd),
         ],
       ),
       bottomNavigationBar: NavigationBar(
