@@ -26,6 +26,9 @@ dependencies:
   url_launcher: ^6.3.0
   flutter_map: ^8.1.0
   latlong2: ^0.9.1
+  battery_plus: ^6.2.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/ic_launcher_xxhdpi.png

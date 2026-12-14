@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'alerts.dart';
+import 'battery_chip.dart';
 import 'camera_store.dart';
 import 'bubble.dart';
 import 'drive.dart';
@@ -392,8 +393,16 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         : 'Камеры: ${st.all.length}${st.anyError ? ' ⚠' : ''}';
     return Row(
       children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Image.asset('assets/icon/ic_launcher_xxhdpi.png',
+                width: 24, height: 24, filterQuality: FilterQuality.medium),
+          ),
+        ),
         Expanded(
-          child: Wrap(children: [
+          child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             chip(c.gpsStatus),
             chip(camText,
                 color: st.anyError ? Colors.orangeAccent : null,
@@ -406,6 +415,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                       builder: (_) => UpdatePage(upd: widget.upd)))),
           ]),
         ),
+        const BatteryChip(),
         IconButton(
           onPressed: _openSettings,
           icon: const Icon(Icons.settings, color: Colors.white70),
