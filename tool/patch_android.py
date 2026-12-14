@@ -26,6 +26,20 @@ SERVICE = (
 )
 if 'OverlayService' not in s:
     s = s.replace('</application>', SERVICE + '    </application>', 1)
+
+# Android 11+: чтобы раздел «Бензин» видел Waze и другие навигаторы, нужны <queries>
+QUERIES = (
+    '    <queries>\n'
+    '        <package android:name="com.waze"/>\n'
+    '        <package android:name="com.google.android.apps.maps"/>\n'
+    '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>\n'
+    '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="waze"/></intent>\n'
+    '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="google.navigation"/></intent>\n'
+    '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n'
+    '    </queries>\n'
+)
+if '<queries>' not in s:
+    s = s.replace('<application', QUERIES + '    <application', 1)
 s = re.sub(r'android:label="[^"]*"', 'android:label="Бродячие артисты"', s, count=1)
 p.write_text(s, encoding='utf-8')
 print('manifest patched')

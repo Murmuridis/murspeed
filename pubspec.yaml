@@ -23,6 +23,9 @@ dependencies:
   open_filex: ^4.5.0
   sensors_plus: ^6.1.0
   flutter_overlay_window: ^0.4.5
+  url_launcher: ^6.3.0
+  flutter_map: ^8.1.0
+  latlong2: ^0.9.1
 
 flutter:
   uses-material-design: true

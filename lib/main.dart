@@ -10,6 +10,8 @@ import 'alerts.dart';
 import 'camera_store.dart';
 import 'bubble.dart';
 import 'drive.dart';
+import 'fuel_home.dart';
+import 'fuel_state.dart';
 import 'layouts.dart';
 import 'models.dart';
 import 'pages.dart';
@@ -34,7 +36,9 @@ Future<void> main() async {
   await alerts.init();
   final ctrl = DriveController(settings, store, SpeedLimitSource(), alerts);
   final upd = UpdateService(settings.prefs);
-  runApp(MurSpeedApp(ctrl: ctrl, settings: settings, store: store, upd: upd));
+  final fuel = FuelState(settings.prefs);
+  runApp(MurSpeedApp(
+      ctrl: ctrl, settings: settings, store: store, upd: upd, fuel: fuel));
   unawaited(upd.init());
 }
 
@@ -44,11 +48,13 @@ class MurSpeedApp extends StatelessWidget {
       required this.ctrl,
       required this.settings,
       required this.store,
-      required this.upd});
+      required this.upd,
+      required this.fuel});
   final DriveController ctrl;
   final Settings settings;
   final CameraStore store;
   final UpdateService upd;
+  final FuelState fuel;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +64,66 @@ class MurSpeedApp extends StatelessWidget {
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: Colors.black,
       ),
-      home: DriveScreen(ctrl: ctrl, settings: settings, store: store, upd: upd),
+      home: HomeShell(
+          ctrl: ctrl, settings: settings, store: store, upd: upd, fuel: fuel),
+    );
+  }
+}
+
+/// Две вкладки внизу: экран скорости с камерами и раздел «Бензин».
+class HomeShell extends StatefulWidget {
+  const HomeShell(
+      {super.key,
+      required this.ctrl,
+      required this.settings,
+      required this.store,
+      required this.upd,
+      required this.fuel});
+  final DriveController ctrl;
+  final Settings settings;
+  final CameraStore store;
+  final UpdateService upd;
+  final FuelState fuel;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          DriveScreen(
+              ctrl: widget.ctrl,
+              settings: widget.settings,
+              store: widget.store,
+              upd: widget.upd),
+          FuelHome(st: widget.fuel, active: _tab == 1),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        height: 56,
+        backgroundColor: const Color(0xFF101010),
+        selectedIndex: _tab,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.speed_outlined),
+              selectedIcon: Icon(Icons.speed),
+              label: 'Скорость'),
+          NavigationDestination(
+              icon: Icon(Icons.local_gas_station_outlined),
+              selectedIcon: Icon(Icons.local_gas_station),
+              label: 'Бензин'),
+        ],
+      ),
     );
   }
 }
