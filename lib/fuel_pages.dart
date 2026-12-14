@@ -166,7 +166,7 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
   final hint = Theme.of(context).hintColor;
   final checkUrl = switch (s.c) {
     'NL' => 'https://www.anwb.nl/auto/brandstof',
-    'BE' => 'https://carbu.com/belgie/',
+    'BE' => 'https://www.carbu.com/belgique/',
     'DE' => 'https://www.clever-tanken.de/',
     _ => 'https://www.prix-carburants.gouv.fr/',
   };
@@ -206,7 +206,9 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                       style:
                           TextStyle(color: kFuelGood, fontWeight: FontWeight.w700))
                 else if (s.price != null)
-                  const ApproxBadge(text: '≈ ориентир ANWB ±0,10–0,25 €')
+                  ApproxBadge(
+                      text:
+                          '≈ индикативная цена: ANWB ${fmtPrice(s.priceRaw)} + 0,25 €')
                 else
                   const ApproxBadge(text: 'цены нет'),
                 if (s.upd != null) Text(ago(s.upd), style: TextStyle(color: hint)),
@@ -218,13 +220,29 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
             Row(children: [
               Text('Источник: ${kSourceNames[s.src] ?? s.src}',
                   style: TextStyle(color: hint, fontSize: 13)),
-              if (!s.exact)
-                TextButton(
-                  onPressed: () => launchUrl(Uri.parse(checkUrl),
-                      mode: LaunchMode.externalApplication),
-                  child: const Text('проверить цену'),
-                ),
             ]),
+            if (!s.exact)
+              Wrap(spacing: 4, children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Проверить цену:', style: TextStyle(fontSize: 13)),
+                ),
+                for (final l in [
+                  ('сайт', checkUrl),
+                  if (s.c == 'BE') ('Petromap', 'https://petromap.eu/country/be'),
+                  if (s.c == 'BE') ('FuelRadar', 'https://fuelradar.be/'),
+                  ('Google Maps',
+                      'https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}'),
+                ])
+                  TextButton(
+                    style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6)),
+                    onPressed: () => launchUrl(Uri.parse(l.$2),
+                        mode: LaunchMode.externalApplication),
+                    child: Text(l.$1),
+                  ),
+              ]),
             const SizedBox(height: 12),
             FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -479,7 +497,7 @@ class BestPage extends StatelessWidget {
                       style: const TextStyle(color: Colors.white70)),
                   if (!top.exact) ...[
                     const SizedBox(width: 6),
-                    const ApproxBadge(text: '≈ ориентир'),
+                    const ApproxBadge(text: '≈ индикативная'),
                   ],
                 ]),
                 Text.rich(TextSpan(children: [
@@ -538,7 +556,7 @@ class BestPage extends StatelessWidget {
             title: Text(
                 'Возможно дешевле: ${fmtPrice(a.price)} — ${a.flag} ${a.name}, ${fmtKm(a.dist)}'),
             subtitle: const Text(
-                'Ориентир ANWB, точность ±0,10–0,25 €. Проверьте на месте.'),
+                'Данные ANWB + 0,25 €, это не настоящая цена. Проверьте на месте.'),
             onTap: () => showStationSheet(context, st, a),
           ),
         ));
@@ -605,7 +623,7 @@ class BestPage extends StatelessWidget {
     children.add(Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Text(
-          'Франция и Германия — официальные цены. Нидерланды и Бельгия — ориентир по открытой карте ANWB (±0,10–0,25 €).',
+          'Франция и Германия — официальные цены. Нидерланды и Бельгия — индикативные цены: данные карты ANWB + 0,25 € (ANWB искажает цены для сторонних запросов).',
           style: TextStyle(color: hint, fontSize: 12.5)),
     ));
     return Column(children: children);
@@ -794,7 +812,7 @@ class MapPage extends StatelessWidget {
                 Text('● дёшево', style: TextStyle(color: kFuelGood)),
                 Text('● средне', style: TextStyle(color: kFuelMid)),
                 Text('● дорого', style: TextStyle(color: kFuelBad)),
-                Text('┄ ≈ ориентир', style: TextStyle(color: kFuelApprox)),
+                Text('┄ ≈ индикат.', style: TextStyle(color: kFuelApprox)),
               ],
             ),
           ),
@@ -914,7 +932,7 @@ class MorePage extends StatelessWidget {
                 const SizedBox(height: 6),
                 note('🇫🇷 Франция — prix-carburants.gouv.fr, Licence Ouverte 2.0, обновление каждые 10 минут.'),
                 note('🇩🇪 Германия — Tankerkönig / MTS-K Bundeskartellamt, CC BY 4.0, в реальном времени, радиус до 25 км.'),
-                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем ориентир с карты ANWB (±0,10–0,25 €) и официальные данные: средняя цена CBS (NL), максимальная цена FOD Economie (BE).'),
+                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем индикативные цены: данные карты ANWB + 0,25 € (в Бельгии не выше официального максимума) и официальные данные: средняя цена CBS (NL), максимальная цена FOD Economie (BE).'),
                 note('Карта и поиск мест — © OpenStreetMap.'),
                 TextButton.icon(
                   onPressed: () => launchUrl(Uri.parse(kApiBase),

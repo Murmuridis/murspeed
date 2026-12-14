@@ -42,6 +42,7 @@ class Station {
     required this.upd,
     required this.dist,
     required this.open,
+    this.priceRaw,
   });
 
   final String id;
@@ -59,6 +60,9 @@ class Station {
   final double dist;
   final bool? open;
 
+  /// Цена ANWB до надбавки +0,25 € (только для индикативных цен).
+  final double? priceRaw;
+
   factory Station.fromJson(Map<String, dynamic> j) => Station(
         id: (j['id'] ?? '').toString(),
         c: (j['c'] ?? '').toString(),
@@ -74,6 +78,7 @@ class Station {
         upd: j['upd'] == null ? null : DateTime.tryParse(j['upd'].toString()),
         dist: _d(j['dist']) ?? 0,
         open: j['open'] is bool ? j['open'] as bool : null,
+        priceRaw: _d(j['priceRaw']),
       );
 
   String get flag => kFlags[c] ?? '';
