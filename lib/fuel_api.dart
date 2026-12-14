@@ -101,11 +101,19 @@ class StationsResult {
 }
 
 class CountryRef {
-  CountryRef({this.price, this.date, this.label, this.cheapest = const []});
+  CountryRef(
+      {this.price,
+      this.date,
+      this.label,
+      this.cheapest = const [],
+      this.types});
   final double? price;
   final String? date;
   final String? label;
   final List<Station> cheapest;
+
+  /// NL: средние цены CBS за месяц по типу станции (month, unmanned, manned, highway).
+  final Map<String, dynamic>? types;
 }
 
 class Refs {
@@ -149,11 +157,14 @@ class Api {
     final out = <String, CountryRef>{};
     for (final c in ['NL', 'BE', 'FR']) {
       final m = j[c];
-      if (m is! Map<String, dynamic> || m['error'] != null) continue;
+      if (m is! Map<String, dynamic>) continue;
+      final types = m['types'] is Map<String, dynamic> ? m['types'] as Map<String, dynamic> : null;
+      if (m['error'] != null && types == null) continue;
       out[c] = CountryRef(
         price: _d(m['price']),
         date: m['date']?.toString(),
         label: m['label']?.toString(),
+        types: types,
         cheapest: (m['cheapest'] as List? ?? [])
             .map((e) => Station.fromJson(e as Map<String, dynamic>))
             .toList(),

@@ -648,6 +648,15 @@ class BestPage extends StatelessWidget {
       return row('Цены в Германии меняются много раз в день', null);
     }
     if (r == null) return null;
+    if (c == 'NL' && r.types != null && r.types!['unmanned'] != null) {
+      final t = r.types!;
+      final mo = (t['month'] ?? '').toString();
+      final mm = mo.length >= 7 ? ' ${mo.substring(5, 7)}.${mo.substring(0, 4)}' : '';
+      double? v(String k) => (t[k] as num?)?.toDouble();
+      return row(
+          'Средняя за месяц$mm (CBS): автомат ${fmtPrice(v('unmanned'))} · обычная ${fmtPrice(v('manned'))} · автобан ${fmtPrice(v('highway'))}',
+          null);
+    }
     if (c == 'NL' && r.price != null) {
       return row('Средняя по стране (CBS${dm(r.date)})', r.price);
     }
