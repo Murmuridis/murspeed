@@ -115,7 +115,7 @@ class StationTile extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
-                        color: tierColor(context, st.tier(s.price)))),
+                        color: tierColor(context, st.tierOf(s)))),
               ),
               Expanded(
                 child: Column(
@@ -624,7 +624,7 @@ class BestPage extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: tierColor(context, st.tier(best?.price)))),
+                        color: tierColor(context, best == null ? -1 : st.tierOf(best)))),
               ]),
               if (ref != null) ...[const Divider(height: 18), ref],
             ]),
@@ -795,7 +795,7 @@ class MapPage extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: GestureDetector(
                   onTap: () => showStationSheet(context, st, s),
-                  child: _Pin(s: s, color: tierColor(context, st.tier(s.price)), dark: dark),
+                  child: _Pin(s: s, color: tierColor(context, st.tierOf(s)), dark: dark),
                 ),
               ),
             Marker(

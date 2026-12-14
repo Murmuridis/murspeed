@@ -45,6 +45,7 @@ class Station {
     this.priceRaw,
     this.markup,
     this.calib = false,
+    this.tier,
   });
 
   final String id;
@@ -67,6 +68,9 @@ class Station {
   final double? markup;
   final bool calib;
 
+  /// Уровень цены по ANWB: 1 — дёшево, 2 — средне, 3 — дорого (только индикативные цены).
+  final int? tier;
+
   factory Station.fromJson(Map<String, dynamic> j) => Station(
         id: (j['id'] ?? '').toString(),
         c: (j['c'] ?? '').toString(),
@@ -85,6 +89,7 @@ class Station {
         priceRaw: _d(j['priceRaw']),
         markup: _d(j['markup']),
         calib: j['calib'] == 'spread',
+        tier: (j['tier'] as num?)?.toInt(),
       );
 
   String get flag => kFlags[c] ?? '';
