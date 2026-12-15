@@ -10,6 +10,7 @@ const kSkinNames = {
   3: 'Тёмный минимализм',
   4: 'Светлая карточка',
   5: 'Дед Мороз (минимализм)',
+  6: 'Олень (минимализм)',
 };
 
 const _red = Color(0xFFFF5252);
@@ -58,7 +59,8 @@ class SkinView extends StatelessWidget {
         1 => _ring(),
         2 => _neon(),
         3 => _minimal(),
-        5 => _minimal(santa: true),
+        5 => _minimal(runner: 1),
+        6 => _minimal(runner: 2),
         _ => _card(),
       };
 
@@ -189,7 +191,9 @@ class SkinView extends StatelessWidget {
   }
 
   // 3. Тёмный минимализм
-  Widget _minimal({bool santa = false}) {
+  Widget _minimal({int runner = 0}) {
+    final santa = runner != 0;
+    final rw = runner == 2 ? 50.0 : 40.0; // ширина рисунка бегуна
     final lf = _limFrac;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -253,10 +257,10 @@ class SkinView extends StatelessWidget {
                           child: Container(width: 2, height: 14, color: _red)),
                     if (santa)
                       Positioned(
-                        left: (cs.maxWidth * _frac - 20 * sc)
-                            .clamp(0.0, cs.maxWidth - 40 * sc),
+                        left: (cs.maxWidth * _frac - rw / 2 * sc)
+                            .clamp(0.0, cs.maxWidth - rw * sc),
                         top: y - 42 * sc + 2,
-                        child: _Santa(running: speed > 1),
+                        child: _Santa(running: speed > 1, deer: runner == 2),
                       ),
                   ],
                 ),
@@ -381,7 +385,8 @@ class _RingPainter extends CustomPainter {
 /// Бегущий Дед Мороз: бежит, пока машина едет.
 class _Santa extends StatefulWidget {
   final bool running;
-  const _Santa({required this.running});
+  final bool deer;
+  const _Santa({required this.running, this.deer = false});
 
   @override
   State<_Santa> createState() => _SantaState();
@@ -415,12 +420,14 @@ class _SantaState extends State<_Santa> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 40 * 2.6,
+        width: (widget.deer ? 50 : 40) * 2.6,
         height: 44 * 2.6,
         child: AnimatedBuilder(
           animation: _c,
-          builder: (context, _) =>
-              CustomPaint(painter: _SantaPainter(_c.value)),
+          builder: (context, _) => CustomPaint(
+              painter: widget.deer
+                  ? _DeerPainter(_c.value)
+                  : _SantaPainter(_c.value)),
         ),
       );
 }
@@ -473,4 +480,56 @@ class _SantaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SantaPainter o) => o.t != t;
+}
+
+/// Рождественский олень (Рудольф) в галопе, смотрит вправо. Рисунок 50×44.
+class _DeerPainter extends CustomPainter {
+  final double t;
+  _DeerPainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 50);
+    final ph = t * 2 * math.pi;
+    final sw = math.sin(ph);
+    final bob = -1.5 * (math.cos(ph * 2)).abs();
+    Paint f(Color c) => Paint()..color = c;
+    Paint st(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    const brown = Color(0xFF8D6E63);
+    const dark = Color(0xFF5D4037);
+    canvas.save();
+    canvas.translate(0, bob);
+    // ноги: передние и задние идут в противофазе
+    canvas.drawLine(const Offset(16, 31), Offset(16 + 7 * sw, 42), st(dark, 3));
+    canvas.drawLine(const Offset(20, 31), Offset(20 - 7 * sw, 42), st(dark, 3));
+    canvas.drawLine(const Offset(32, 31), Offset(32 - 7 * sw, 42), st(dark, 3));
+    canvas.drawLine(const Offset(36, 31), Offset(36 + 7 * sw, 42), st(dark, 3));
+    // хвост и тело
+    canvas.drawCircle(const Offset(9, 25), 3, f(Colors.white));
+    canvas.drawOval(const Rect.fromLTWH(10, 20, 30, 14), f(brown));
+    canvas.drawOval(const Rect.fromLTWH(15, 27, 20, 7), f(const Color(0xFFD7CCC8)));
+    // упряжь и бубенчик
+    canvas.drawRect(const Rect.fromLTWH(26, 20, 3, 13), f(const Color(0xFFD32F2F)));
+    canvas.drawCircle(const Offset(27.5, 33), 2.2, f(const Color(0xFFFFC107)));
+    // шея и голова
+    canvas.drawLine(const Offset(37, 24), const Offset(42, 14), st(brown, 6));
+    canvas.drawCircle(const Offset(44, 12), 5.5, f(brown));
+    canvas.drawCircle(const Offset(47.5, 13.5), 3, f(const Color(0xFFD7CCC8)));
+    canvas.drawCircle(const Offset(49, 13), 2.8, f(const Color(0xFFFF1744)));
+    canvas.drawCircle(const Offset(45, 10), 0.9, f(const Color(0xFF1A1A1A)));
+    // рога
+    final a = st(const Color(0xFFE0D6CF), 1.8);
+    canvas.drawLine(const Offset(42, 7), const Offset(40, 0), a);
+    canvas.drawLine(const Offset(40.6, 3.5), const Offset(37.5, 2), a);
+    canvas.drawLine(const Offset(44, 7), const Offset(46.5, 0), a);
+    canvas.drawLine(const Offset(45.8, 3.5), const Offset(49, 2), a);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DeerPainter o) => o.t != t;
 }
