@@ -9,6 +9,7 @@ const kSkinNames = {
   2: 'Неоновая шкала',
   3: 'Тёмный минимализм',
   4: 'Светлая карточка',
+  5: 'Дед Мороз (минимализм)',
 };
 
 const _red = Color(0xFFFF5252);
@@ -57,6 +58,7 @@ class SkinView extends StatelessWidget {
         1 => _ring(),
         2 => _neon(),
         3 => _minimal(),
+        5 => _minimal(santa: true),
         _ => _card(),
       };
 
@@ -187,7 +189,7 @@ class SkinView extends StatelessWidget {
   }
 
   // 3. Тёмный минимализм
-  Widget _minimal() {
+  Widget _minimal({bool santa = false}) {
     final lf = _limFrac;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -222,32 +224,43 @@ class SkinView extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           LayoutBuilder(
-            builder: (context, cs) => SizedBox(
-              height: 14,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 5,
-                      child: Container(
-                          height: 3, color: const Color(0xFF2A2A2A))),
-                  Positioned(
-                      left: 0,
-                      top: 5,
-                      child: Container(
-                          height: 3,
-                          width: cs.maxWidth * _frac,
-                          color: over ? _red : Colors.white)),
-                  if (lf != null)
+            builder: (context, cs) {
+              final h = santa ? 52.0 : 14.0;
+              final y = h - 9; // линия шкалы у нижнего края
+              return SizedBox(
+                height: h,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
                     Positioned(
-                        left: (cs.maxWidth * lf - 1).clamp(0.0, cs.maxWidth),
-                        top: 0,
-                        child: Container(width: 2, height: 14, color: _red)),
-                ],
-              ),
-            ),
+                        left: 0,
+                        right: 0,
+                        top: y,
+                        child: Container(
+                            height: 3, color: const Color(0xFF2A2A2A))),
+                    Positioned(
+                        left: 0,
+                        top: y,
+                        child: Container(
+                            height: 3,
+                            width: cs.maxWidth * _frac,
+                            color: over ? _red : Colors.white)),
+                    if (lf != null)
+                      Positioned(
+                          left: (cs.maxWidth * lf - 1).clamp(0.0, cs.maxWidth),
+                          top: y - 5,
+                          child: Container(width: 2, height: 14, color: _red)),
+                    if (santa)
+                      Positioned(
+                        left: (cs.maxWidth * _frac - 20)
+                            .clamp(0.0, cs.maxWidth - 40),
+                        top: y + 2 - 44,
+                        child: _Santa(running: speed > 1),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 4),
           const Text('лимит',
@@ -362,4 +375,100 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RingPainter o) =>
       o.frac != frac || o.limFrac != limFrac || o.color != color;
+}
+
+/// Бегущий Дед Мороз: бежит, пока машина едет.
+class _Santa extends StatefulWidget {
+  final bool running;
+  const _Santa({required this.running});
+
+  @override
+  State<_Santa> createState() => _SantaState();
+}
+
+class _SantaState extends State<_Santa> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 420));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Santa old) {
+    super.didUpdateWidget(old);
+    if (widget.running && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.running && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 40,
+        height: 44,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) =>
+              CustomPaint(painter: _SantaPainter(_c.value)),
+        ),
+      );
+}
+
+class _SantaPainter extends CustomPainter {
+  final double t;
+  _SantaPainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ph = t * 2 * math.pi;
+    final sw = math.sin(ph);
+    final bob = -1.5 * (math.cos(ph * 2)).abs();
+    Paint f(Color c) => Paint()..color = c;
+    Paint st(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    const red = Color(0xFFD32F2F);
+    canvas.save();
+    canvas.translate(0, bob);
+    // ноги
+    canvas.drawLine(const Offset(17, 33), Offset(17 + 7 * sw, 42), st(const Color(0xFF1A1A1A), 4));
+    canvas.drawLine(const Offset(23, 33), Offset(23 - 7 * sw, 42), st(const Color(0xFF1A1A1A), 4));
+    // мешок за спиной
+    canvas.drawCircle(const Offset(10, 24), 7, f(const Color(0xFF8D6E63)));
+    // тело
+    canvas.drawOval(const Rect.fromLTWH(11, 19, 20, 17), f(red));
+    canvas.drawRect(const Rect.fromLTWH(11, 28, 20, 3), f(const Color(0xFF1A1A1A)));
+    // руки
+    canvas.drawLine(const Offset(22, 24), Offset(28 + 5 * sw, 29), st(red, 3));
+    canvas.drawLine(const Offset(22, 24), Offset(28 - 5 * sw, 29), st(red, 3));
+    // голова и борода
+    canvas.drawCircle(const Offset(24, 13), 6, f(const Color(0xFFF5C9A6)));
+    canvas.drawCircle(const Offset(25, 19), 6, f(Colors.white));
+    canvas.drawCircle(const Offset(27, 12), 1, f(const Color(0xFF1A1A1A)));
+    // колпак
+    final hat = Path()
+      ..moveTo(17, 10)
+      ..lineTo(31, 10)
+      ..lineTo(18, 0)
+      ..close();
+    canvas.drawPath(hat, f(red));
+    canvas.drawRect(const Rect.fromLTWH(17, 9, 14, 3), f(Colors.white));
+    canvas.drawCircle(const Offset(17, 1), 3, f(Colors.white));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SantaPainter o) => o.t != t;
 }
