@@ -225,7 +225,8 @@ class SkinView extends StatelessWidget {
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, cs) {
-              final h = santa ? 52.0 : 14.0;
+              const sc = 2.6; // размер Деда Мороза относительно базового рисунка 40×44
+              final h = santa ? 44 * sc + 12 : 14.0;
               final y = h - 9; // линия шкалы у нижнего края
               return SizedBox(
                 height: h,
@@ -252,9 +253,9 @@ class SkinView extends StatelessWidget {
                           child: Container(width: 2, height: 14, color: _red)),
                     if (santa)
                       Positioned(
-                        left: (cs.maxWidth * _frac - 20)
-                            .clamp(0.0, cs.maxWidth - 40),
-                        top: y + 2 - 44,
+                        left: (cs.maxWidth * _frac - 20 * sc)
+                            .clamp(0.0, cs.maxWidth - 40 * sc),
+                        top: y - 42 * sc + 2,
                         child: _Santa(running: speed > 1),
                       ),
                   ],
@@ -414,8 +415,8 @@ class _SantaState extends State<_Santa> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 40,
-        height: 44,
+        width: 40 * 2.6,
+        height: 44 * 2.6,
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) =>
@@ -430,6 +431,7 @@ class _SantaPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 40);
     final ph = t * 2 * math.pi;
     final sw = math.sin(ph);
     final bob = -1.5 * (math.cos(ph * 2)).abs();
