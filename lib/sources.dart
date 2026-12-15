@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
@@ -141,7 +142,8 @@ class Overpass {
   }
 }
 
-/// Ограничение скорости на текущей дороге (OSM, тег maxspeed).
+/// Ограничение скорости на текущей дороге (OSM): ближайшая дорога в точке,
+/// теги maxspeed, zone:maxspeed и типы вида «NL:urban».
 class SpeedLimitSource {
   int? limit;
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
@@ -149,13 +151,56 @@ class SpeedLimitSource {
   double? _lat, _lon;
   bool _busy = false;
 
+  static const _roads = {
+    'motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary',
+    'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link',
+    'unclassified', 'residential', 'living_street', 'service', 'road',
+  };
+
+  /// Значение из тегов дороги или null.
+  static int? fromTags(Map tags) {
+    String? g(String k) => tags[k]?.toString();
+    final direct = parseSpeed(g('maxspeed')) ??
+        parseSpeed(g('maxspeed:forward')) ??
+        parseSpeed(g('maxspeed:backward'));
+    if (direct != null) return direct;
+    // зона: «NL:30», «DE:30»
+    final z = RegExp(r':(\d{2,3})$').firstMatch(g('zone:maxspeed') ?? '');
+    if (z != null) return int.parse(z.group(1)!);
+    // обозначения без числа: «NL:urban», «FR:rural»
+    final t = (g('maxspeed') ?? g('maxspeed:type') ?? g('source:maxspeed') ?? '')
+        .toLowerCase();
+    if (t.endsWith(':urban') || t.endsWith(':zone30')) {
+      return t.endsWith('zone30') ? 30 : 50;
+    }
+    if (t == 'nl:rural' || t == 'fr:rural') return 80;
+    if (t == 'nl:motorway' || t == 'fr:motorway') return 130;
+    return null;
+  }
+
+  /// Расстояние от точки до отрезка, метры.
+  static double _segM(double lat, double lon, double a1, double o1, double a2,
+      double o2) {
+    const k = 111320.0;
+    final cx = k * math.cos(lat * math.pi / 180);
+    final ky = k;
+    double x(double o) => (o - lon) * cx;
+    double y(double a) => (a - lat) * ky;
+    final px1 = x(o1), py1 = y(a1), px2 = x(o2), py2 = y(a2);
+    final dx = px2 - px1, dy = py2 - py1;
+    final l2 = dx * dx + dy * dy;
+    var t = l2 == 0 ? 0.0 : (-(px1 * dx + py1 * dy)) / l2;
+    t = t.clamp(0.0, 1.0);
+    final qx = px1 + t * dx, qy = py1 + t * dy;
+    return math.sqrt(qx * qx + qy * qy);
+  }
+
   /// true, если значение изменилось
   Future<bool> maybeLimit(double lat, double lon) async {
     if (_busy) return false;
     final now = DateTime.now();
-    final moved =
-        _lat == null ? 1e9 : distanceM(_lat!, _lon!, lat, lon);
-    if (now.difference(_at).inSeconds < 15 || moved < 100) return false;
+    final moved = _lat == null ? 1e9 : distanceM(_lat!, _lon!, lat, lon);
+    if (now.difference(_at).inSeconds < 10 || moved < 60) return false;
     _busy = true;
     _at = now;
     _lat = lat;
@@ -163,15 +208,30 @@ class SpeedLimitSource {
     try {
       final j = await Overpass.run(
           '[out:json][timeout:10];'
-          'way(around:25,$lat,$lon)["highway"]["maxspeed"];out tags 5;',
+          'way(around:30,$lat,$lon)["highway"];out tags geom 12;',
           timeoutSec: 12);
       int? found;
+      var best = 1e9;
       for (final e in (j['elements'] as List? ?? [])) {
-        final tags = (e as Map)['tags'] as Map?;
-        final v = parseSpeed(tags?['maxspeed']?.toString());
-        if (v != null) {
-          found = v;
-          break;
+        final m = e as Map;
+        final tags = (m['tags'] as Map?) ?? const {};
+        if (!_roads.contains(tags['highway']?.toString())) continue;
+        final geom = (m['geometry'] as List?) ?? const [];
+        var d = 1e9;
+        for (var i = 0; i + 1 < geom.length; i++) {
+          final p = geom[i] as Map, q = geom[i + 1] as Map;
+          final dd = _segM(
+              lat,
+              lon,
+              (p['lat'] as num).toDouble(),
+              (p['lon'] as num).toDouble(),
+              (q['lat'] as num).toDouble(),
+              (q['lon'] as num).toDouble());
+          if (dd < d) d = dd;
+        }
+        if (d < best) {
+          best = d;
+          found = fromTags(tags);
         }
       }
       if (found != null) _hit = now;

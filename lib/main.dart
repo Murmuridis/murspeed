@@ -484,6 +484,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     Text(unit,
                         style: const TextStyle(
                             fontSize: 56, color: Colors.white60)),
+                    if (s.limitBig && lim == null)
+                      const Text('ограничение неизвестно',
+                          style: TextStyle(fontSize: 40, color: Colors.white38)),
                   ],
                 ),
               ),
