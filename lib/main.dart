@@ -448,6 +448,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     final lim = c.limit == null ? null : (c.limit! * k).round();
     final unit = s.mph ? 'mph' : 'км/ч';
     final color = c.overLimit ? const Color(0xFFFF5252) : themeColor(s.theme);
+    // режим «ограничение вместо скорости»: крупно лимит, скорость — в малом кружке
+    final swap = s.limitBig && !s.analog && lim != null;
+    final big = swap ? lim! : shown.round();
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: c.toggleMute,
@@ -469,7 +472,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      shown.round().toString(),
+                      big.toString(),
                       style: TextStyle(
                         fontSize: 260,
                         height: 1.0,
@@ -494,13 +497,14 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                 height: 84,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: swap ? const Color(0xFF14201A) : Colors.white,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFD32F2F), width: 9),
+                  border: Border.all(
+                      color: swap ? color : const Color(0xFFD32F2F), width: 9),
                 ),
-                child: Text('$lim',
-                    style: const TextStyle(
-                        color: Colors.black,
+                child: Text(swap ? '${shown.round()}' : '$lim',
+                    style: TextStyle(
+                        color: swap ? color : Colors.black,
                         fontSize: 34,
                         fontWeight: FontWeight.w800)),
               ),

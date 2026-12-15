@@ -90,6 +90,7 @@ class SettingsPage extends StatelessWidget {
             _drop('Вид экрана', 'layout', settings.layout, kLayoutNames,
                 sub: 'Двойное касание экрана переключает вид'),
             _sw('Аналоговый спидометр', 'analog', settings.analog),
+            _sw('Ограничение вместо скорости', 'limitbig', settings.limitBig),
             SwitchListTile(
               title: const Text('Пузырь поверх навигатора'),
               subtitle: const Text('Когда сворачиваешь приложение, знак, скорость '

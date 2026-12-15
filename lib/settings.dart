@@ -44,6 +44,9 @@ class Settings extends ChangeNotifier {
 
   // отображение
   bool get analog => _b('analog', false);
+
+  /// Крупно показывать ограничение скорости вместо скорости (скорость — в малом кружке).
+  bool get limitBig => _b('limitbig', false);
   int get layout => _i('layout', 0);
 
   /// Магнитный компас на стоянке и при медленном движении.
