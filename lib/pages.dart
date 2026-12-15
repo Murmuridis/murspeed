@@ -1,3 +1,4 @@
+import 'skins.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -89,7 +90,10 @@ class SettingsPage extends StatelessWidget {
                 sub: 'Огоньки краснеют при превышении скорости'),
             _drop('Вид экрана', 'layout', settings.layout, kLayoutNames,
                 sub: 'Двойное касание экрана переключает вид'),
-            _sw('Аналоговый спидометр', 'analog', settings.analog),
+            _drop('Тема экрана скорости', 'skin', settings.skin, kSkinNames,
+                sub: 'Классика — цифры или аналоговый циферблат'),
+            _sw('Аналоговый спидометр', 'analog', settings.analog,
+                sub: 'Только в теме «Классика»'),
             _sw('Ограничение вместо скорости', 'limitbig', settings.limitBig),
             SwitchListTile(
               title: const Text('Пузырь поверх навигатора'),

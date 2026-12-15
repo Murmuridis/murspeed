@@ -45,6 +45,9 @@ class Settings extends ChangeNotifier {
   // отображение
   bool get analog => _b('analog', false);
 
+  /// Тема экрана скорости: 0 — классика, 1–4 — см. skins.dart.
+  int get skin => _i('skin', 0);
+
   /// Крупно показывать ограничение скорости вместо скорости (скорость — в малом кружке).
   bool get limitBig => _b('limitbig', false);
   int get layout => _i('layout', 0);

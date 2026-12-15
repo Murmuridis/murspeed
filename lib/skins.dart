@@ -1,0 +1,365 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+/// Названия тем экрана скорости (0 — классика, остальное рисуется здесь).
+const kSkinNames = {
+  0: 'Классика',
+  1: 'HUD: кольцо',
+  2: 'Неоновая шкала',
+  3: 'Тёмный минимализм',
+  4: 'Светлая карточка',
+};
+
+const _red = Color(0xFFFF5252);
+
+Widget _limitSign(int lim, double d) => Container(
+      width: d,
+      height: d,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFD32F2F), width: d * 0.11),
+      ),
+      child: Text('$lim',
+          style: TextStyle(
+              color: Colors.black,
+              fontSize: d * 0.4,
+              fontWeight: FontWeight.w800)),
+    );
+
+/// Экран скорости в одной из тем 1–4.
+class SkinView extends StatelessWidget {
+  final int skin;
+  final double speed;
+  final int? limit;
+  final bool over;
+  final String unit;
+  final double maxV;
+
+  const SkinView({
+    super.key,
+    required this.skin,
+    required this.speed,
+    required this.limit,
+    required this.over,
+    required this.unit,
+    required this.maxV,
+  });
+
+  double get _frac => (speed / maxV).clamp(0.0, 1.0);
+  double? get _limFrac =>
+      limit == null ? null : (limit! / maxV).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) => switch (skin) {
+        1 => _ring(),
+        2 => _neon(),
+        3 => _minimal(),
+        _ => _card(),
+      };
+
+  // 1. HUD: кольцо
+  Widget _ring() {
+    final col = over ? _red : const Color(0xFF22D3EE);
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                  painter: _RingPainter(_frac, _limFrac, col)),
+            ),
+            FractionallySizedBox(
+              widthFactor: 0.62,
+              heightFactor: 0.62,
+              child: FittedBox(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(speed.round().toString(),
+                        style: TextStyle(
+                            fontSize: 200,
+                            height: 1.0,
+                            fontWeight: FontWeight.w600,
+                            color: over ? _red : const Color(0xFFE0FAFF),
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
+                            ])),
+                    Text(unit,
+                        style: TextStyle(fontSize: 44, color: col)),
+                  ],
+                ),
+              ),
+            ),
+            if (limit != null)
+              Positioned(
+                bottom: 4,
+                child: Text('ЛИМИТ $limit',
+                    style: const TextStyle(
+                        fontSize: 16,
+                        letterSpacing: 2,
+                        color: Color(0xFF7DD3FC))),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 2. Неоновая шкала
+  Widget _neon() {
+    const n = 24;
+    final lit = (_frac * n).round();
+    final lf = _limFrac;
+    Color segColor(int i) {
+      final f = (i + 1) / n;
+      if (i >= lit) return const Color(0xFF1F1B3A);
+      if (f > 0.75) return const Color(0xFFEF4444);
+      if (f > 0.5) return const Color(0xFFF59E0B);
+      return const Color(0xFF22C55E);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Expanded(
+            child: FittedBox(
+              child: Text(speed.round().toString(),
+                  style: TextStyle(
+                      fontSize: 220,
+                      height: 1.0,
+                      fontWeight: FontWeight.w600,
+                      color: over ? _red : const Color(0xFFF5F3FF),
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
+          SizedBox(
+            height: 46,
+            child: LayoutBuilder(
+              builder: (context, cs) => Stack(
+                children: [
+                  Row(
+                    children: [
+                      for (var i = 0; i < n; i++)
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                            color: segColor(i),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (lf != null)
+                    Positioned(
+                      left: (cs.maxWidth * lf - 1).clamp(0.0, cs.maxWidth),
+                      top: -4,
+                      bottom: -4,
+                      child: Container(
+                          width: 3, color: const Color(0xFFF0ABFC)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(limit == null ? '' : 'ЛИМИТ $limit',
+                  style: const TextStyle(
+                      fontSize: 16,
+                      letterSpacing: 2,
+                      color: Color(0xFFF0ABFC))),
+              Text(unit,
+                  style: const TextStyle(
+                      fontSize: 16, color: Color(0xFFA78BFA))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. Тёмный минимализм
+  Widget _minimal() {
+    final lf = _limFrac;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(unit,
+                  style:
+                      const TextStyle(fontSize: 18, color: Colors.white54)),
+              Text(limit == null ? '' : '$limit',
+                  style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w600,
+                      color: _red)),
+            ],
+          ),
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              child: Text(speed.round().toString(),
+                  style: TextStyle(
+                      fontSize: 300,
+                      height: 1.0,
+                      fontWeight: FontWeight.w200,
+                      color: over ? _red : Colors.white,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, cs) => SizedBox(
+              height: 14,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 5,
+                      child: Container(
+                          height: 3, color: const Color(0xFF2A2A2A))),
+                  Positioned(
+                      left: 0,
+                      top: 5,
+                      child: Container(
+                          height: 3,
+                          width: cs.maxWidth * _frac,
+                          color: over ? _red : Colors.white)),
+                  if (lf != null)
+                    Positioned(
+                        left: (cs.maxWidth * lf - 1).clamp(0.0, cs.maxWidth),
+                        top: 0,
+                        child: Container(width: 2, height: 14, color: _red)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text('лимит',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 14, color: Colors.white38)),
+        ],
+      ),
+    );
+  }
+
+  // 4. Светлая карточка
+  Widget _card() {
+    final bar = over ? const Color(0xFFD32F2F) : const Color(0xFF2E7D32);
+    return Container(
+      margin: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F1EC),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          alignment: Alignment.centerLeft,
+                          child: Text(speed.round().toString(),
+                              style: TextStyle(
+                                  fontSize: 260,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w600,
+                                  color: over
+                                      ? const Color(0xFFD32F2F)
+                                      : const Color(0xFF171717),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ])),
+                        ),
+                      ),
+                      Text(unit,
+                          style: const TextStyle(
+                              fontSize: 18, color: Color(0xFF6B6B6B))),
+                    ],
+                  ),
+                ),
+                if (limit != null) _limitSign(limit!, 84),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: _frac,
+              minHeight: 14,
+              backgroundColor: const Color(0xFFE0DCD1),
+              valueColor: AlwaysStoppedAnimation(bar),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double frac;
+  final double? limFrac;
+  final Color color;
+
+  _RingPainter(this.frac, this.limFrac, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide / 2 - 14;
+    final center = size.center(Offset.zero);
+    final rect = Rect.fromCircle(center: center, radius: r);
+    const start = 3 * math.pi / 4;
+    const sweep = 3 * math.pi / 2;
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 14
+      ..color = const Color(0xFF0E3A4D);
+    final prog = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 14
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    canvas.drawArc(rect, start, sweep, false, track);
+    if (frac > 0) canvas.drawArc(rect, start, sweep * frac, false, prog);
+    final lf = limFrac;
+    if (lf != null) {
+      final a = start + sweep * lf;
+      final p1 = center + Offset(math.cos(a), math.sin(a)) * (r - 14);
+      final p2 = center + Offset(math.cos(a), math.sin(a)) * (r + 14);
+      canvas.drawLine(
+          p1,
+          p2,
+          Paint()
+            ..color = Colors.white
+            ..strokeWidth = 3);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) =>
+      o.frac != frac || o.limFrac != limFrac || o.color != color;
+}

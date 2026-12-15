@@ -1,3 +1,4 @@
+import 'skins.dart';
 import 'dart:async';
 import 'dart:ui' show FontFeature;
 
@@ -449,8 +450,22 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     final unit = s.mph ? 'mph' : 'км/ч';
     final color = c.overLimit ? const Color(0xFFFF5252) : themeColor(s.theme);
     // режим «ограничение вместо скорости»: крупно лимит, скорость — в малом кружке
-    final swap = s.limitBig && !s.analog && lim != null;
+    final swap = s.limitBig && !s.analog && lim != null && s.skin == 0;
     final big = swap ? lim! : shown.round();
+    if (s.skin != 0) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: c.toggleMute,
+        child: SkinView(
+          skin: s.skin,
+          speed: shown,
+          limit: lim,
+          over: c.overLimit,
+          unit: unit,
+          maxV: s.mph ? 140 : 220,
+        ),
+      );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: c.toggleMute,
