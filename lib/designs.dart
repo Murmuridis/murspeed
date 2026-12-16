@@ -366,3 +366,248 @@ class TilesDesign extends StatelessWidget {
     ]);
   }
 }
+
+// ---------------------------------------------------------------------------
+// 7 · Радар: крупный радар с дугами и сектором по ходу, как в антирадарах.
+// ---------------------------------------------------------------------------
+
+class RadarBlip {
+  const RadarBlip(this.rel, this.dist, this.color, this.target);
+  final double rel; // угол относительно курса, градусы
+  final double dist; // метры
+  final Color color;
+  final bool target;
+}
+
+class RadarStats {
+  const RadarStats({
+    required this.avg,
+    required this.path,
+    required this.dangers,
+    required this.time,
+  });
+  final String avg;
+  final String path;
+  final String dangers;
+  final String time;
+}
+
+class _RadarPainter extends CustomPainter {
+  _RadarPainter(this.blips, this.range, this.heading, this.col);
+  final List<RadarBlip> blips;
+  final double range;
+  final double? heading;
+  final Color col;
+
+  void _label(Canvas c, String t, Offset at, double size, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(
+          text: t, style: TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w600)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final r = Rect.fromCenter(
+        center: at, width: tp.width + 12, height: tp.height + 2);
+    c.drawRect(r, Paint()..color = Colors.black);
+    tp.paint(c, at - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    final cx = s.width / 2;
+    final cy = s.height - 34;
+    final big = math.min(cy - 10, s.width / 2 - 2);
+    if (big <= 20) return;
+    final ctr = Offset(cx, cy);
+    final line = Paint()
+      ..color = Colors.white24
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    // сектор по ходу движения
+    final cone = Path()
+      ..moveTo(cx, cy)
+      ..lineTo(cx - math.sin(14 * math.pi / 180) * big, cy - math.cos(14 * math.pi / 180) * big)
+      ..arcTo(Rect.fromCircle(center: ctr, radius: big), -math.pi / 2 - 14 * math.pi / 180,
+          28 * math.pi / 180, false)
+      ..close();
+    c.drawPath(cone, Paint()..color = col.withValues(alpha: 0.10));
+    // дальности
+    for (var i = 1; i <= 3; i++) {
+      final rr = big * i / 3;
+      c.drawArc(Rect.fromCircle(center: ctr, radius: rr), math.pi, math.pi, false, line);
+      final m = (range * i / 3).round();
+      _label(c, '$m м', Offset(cx, cy - rr), 15, Colors.white70);
+    }
+    // север: красная метка «С» на внешней дуге
+    final h = heading;
+    if (h != null) {
+      final a = -h * math.pi / 180;
+      final dx = math.sin(a), dy = -math.cos(a);
+      if (dy > 0.15) {
+        _label(c, 'С', ctr + Offset(dx, dy) * (big - 14), 16, const Color(0xFFFF5A4D));
+      }
+    }
+    // камеры
+    for (final b in blips) {
+      if (b.dist > range) continue;
+      final a = b.rel * math.pi / 180;
+      final dy = -math.cos(a);
+      if (dy > 0.05) continue; // за спиной не показываем
+      final rr = big * (b.dist / range);
+      final p = ctr + Offset(math.sin(a), dy) * rr;
+      final rad = b.target ? 13.0 : 9.0;
+      c.drawCircle(p, rad, Paint()..color = b.color.withValues(alpha: 0.25));
+      c.drawCircle(
+          p,
+          rad,
+          Paint()
+            ..color = b.color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = b.target ? 3 : 2);
+      c.drawCircle(p, 3.5, Paint()..color = Colors.white);
+    }
+    // стрелка автомобиля
+    c.drawPath(
+        Path()
+          ..moveTo(cx, cy - 22)
+          ..lineTo(cx - 14, cy + 10)
+          ..lineTo(cx, cy + 2)
+          ..lineTo(cx + 14, cy + 10)
+          ..close(),
+        Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_RadarPainter o) => true;
+}
+
+class RadarDesign extends StatelessWidget {
+  const RadarDesign({
+    super.key,
+    required this.d,
+    required this.landscape,
+    required this.blips,
+    required this.range,
+    required this.stats,
+  });
+  final DesignData d;
+  final bool landscape;
+  final List<RadarBlip> blips;
+  final double range;
+  final RadarStats stats;
+
+  static const _ok = Color(0xFF39FF7A);
+
+  Widget _speed() => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('${d.speed.round()}',
+                  style: TextStyle(
+                      color: d.over ? const Color(0xFFFF5252) : Colors.white,
+                      fontSize: 110,
+                      fontWeight: FontWeight.w300,
+                      height: 1)),
+              Text(d.unit, style: const TextStyle(color: Colors.white70, fontSize: 20)),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 8),
+        limitSign(d.limit, 64),
+      ]);
+
+  Widget _stat(String label, String value) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: const TextStyle(color: Colors.white60, fontSize: 15)),
+              Text(value,
+                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w400)),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _grid() => Column(children: [
+        Expanded(child: Row(children: [_stat('Средняя скорость', stats.avg), _stat('Опасностей в базе', stats.dangers)])),
+        Expanded(child: Row(children: [_stat('Путь', stats.path), _stat('Время', stats.time)])),
+      ]);
+
+  Widget _camera() {
+    final clean = d.camLabel == null;
+    final color = clean ? _ok : d.camColor;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.6), width: 1.5),
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(clean ? Icons.check_circle : (d.camPolice ? Icons.local_police : Icons.camera_alt),
+                color: color, size: 30),
+            const SizedBox(width: 10),
+            Text(
+                clean
+                    ? 'Впереди чисто'
+                    : '${d.camLabel} · ${d.camDist} м${d.camMax != null ? ' · огр. ${d.camMax}' : ''}',
+                style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _radar() => LayoutBuilder(
+        builder: (context, b) => Stack(children: [
+          Positioned.fill(
+            child: CustomPaint(
+                painter: _RadarPainter(blips, range, d.heading, d.over ? const Color(0xFFFF5252) : _ok)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Center(
+              child: Text(headingText(d.heading),
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (landscape) {
+      return Row(children: [
+        Expanded(
+          flex: 4,
+          child: Column(children: [
+            SizedBox(height: 90, child: _speed()),
+            const SizedBox(height: 8),
+            Expanded(child: _grid()),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Expanded(flex: 5, child: _radar()),
+        const SizedBox(width: 12),
+        Expanded(flex: 3, child: _camera()),
+      ]);
+    }
+    return Column(children: [
+      SizedBox(height: 100, child: _speed()),
+      Expanded(flex: 6, child: _radar()),
+      const SizedBox(height: 8),
+      SizedBox(height: 56, child: _camera()),
+      const SizedBox(height: 8),
+      Expanded(flex: 2, child: _grid()),
+    ]);
+  }
+}

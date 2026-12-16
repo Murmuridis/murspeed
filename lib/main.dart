@@ -234,6 +234,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               3 => _feed(c, landscape),
               4 => GlassDesign(d: _designData(c), landscape: landscape),
               5 => TilesDesign(d: _designData(c), landscape: landscape),
+              6 => _radarDesign(c, landscape),
               _ => _classic(c, landscape),
             };
             return GestureDetector(
@@ -253,7 +254,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     else
                       const SizedBox(height: 8),
                     Expanded(child: _hud(body)),
-                    if (widget.settings.showTrip)
+                    if (widget.settings.showTrip && layout != 6)
                       layout == 0
                           ? TripTiles(
                               c: c,
@@ -288,6 +289,28 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       camPolice: has && h.kind == HazardKind.police,
       camMax: has && h.maxspeed != null ? (h.maxspeed! * k).round() : null,
       camFrac: has ? (1 - d / c.warnDist).clamp(0.0, 1.0) : 0,
+    );
+  }
+
+  Widget _radarDesign(DriveController c, bool landscape) {
+    final s = widget.settings;
+    final k = s.mph ? 0.621371 : 1.0;
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return RadarDesign(
+      d: _designData(c),
+      landscape: landscape,
+      range: c.radarRange,
+      blips: [
+        for (final b in c.blips)
+          RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind), b.hazard.id == c.target?.id)
+      ],
+      stats: RadarStats(
+        avg: '${(c.tripAvg * k).round()} ${s.mph ? 'mph' : 'км/ч'}',
+        path: '${(c.tripKm * k).toStringAsFixed(1)} ${s.mph ? 'ми' : 'км'}',
+        dangers: '${widget.store.all.length}',
+        time: '${two(now.hour)}:${two(now.minute)}',
+      ),
     );
   }
 
