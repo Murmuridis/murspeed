@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'fuel_pages.dart';
+import 'fuel_tips.dart';
 import 'fuel_state.dart';
 import 'updater.dart';
 
@@ -56,7 +57,7 @@ class _FuelHomeState extends State<FuelHome> {
     }
   }
 
-  List<int> _ids(FuelState st) => [if (st.showBest) 0, 1, 2, 3];
+  List<int> _ids(FuelState st) => [if (st.showBest) 0, 1, 2, 4, 3];
 
   int _pos(FuelState st) {
     final i = _ids(st).indexOf(_tab);
@@ -124,6 +125,7 @@ class _FuelHomeState extends State<FuelHome> {
                   0 => BestPage(st: st),
                   1 => NearPage(st: st),
                   2 => _tab == 2 ? MapPage(st: st) : const SizedBox(),
+                  4 => const TipsPage(),
                   _ => MorePage(st: st, upd: widget.upd),
                 },
             ],
@@ -148,6 +150,10 @@ class _FuelHomeState extends State<FuelHome> {
                       icon: Icon(Icons.map_outlined),
                       selectedIcon: Icon(Icons.map),
                       label: 'Карта'),
+                  4 => const NavigationDestination(
+                      icon: Icon(Icons.lightbulb_outline),
+                      selectedIcon: Icon(Icons.lightbulb),
+                      label: 'Советы'),
                   _ => const NavigationDestination(
                       icon: Icon(Icons.tune),
                       selectedIcon: Icon(Icons.tune),
