@@ -11,6 +11,9 @@ const kSkinNames = {
   4: 'Светлая карточка',
   5: 'Дед Мороз (минимализм)',
   6: 'Олень (минимализм)',
+  7: 'Компас-кольцо',
+  8: 'Лента курса',
+  9: 'Приборная панель',
 };
 
 const _red = Color(0xFFFF5252);
@@ -39,6 +42,7 @@ class SkinView extends StatelessWidget {
   final bool over;
   final String unit;
   final double maxV;
+  final double? heading; // курс, градусы (компас или GPS)
 
   const SkinView({
     super.key,
@@ -48,6 +52,7 @@ class SkinView extends StatelessWidget {
     required this.over,
     required this.unit,
     required this.maxV,
+    this.heading,
   });
 
   double get _frac => (speed / maxV).clamp(0.0, 1.0);
@@ -61,8 +66,131 @@ class SkinView extends StatelessWidget {
         3 => _minimal(),
         5 => _minimal(runner: 1),
         6 => _minimal(runner: 2),
+        7 => _compassRing(),
+        8 => _tape(),
+        9 => _gauge(),
         _ => _card(),
       };
+
+  static const _dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+  String get _hLabel {
+    final h = heading;
+    if (h == null) return '—';
+    final d = _dirs[((h % 360) / 45).round() % 8];
+    return '$d · ${h.round() % 360}°';
+  }
+
+  // 7. Компас-кольцо: вокруг скорости вращается кольцо с сторонами света
+  Widget _compassRing() {
+    final col = over ? _red : const Color(0xFF4CD964);
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(
+              child: CustomPaint(painter: _CompassRingPainter(heading ?? 0, col))),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${speed.round()}',
+                style: TextStyle(
+                    color: over ? _red : Colors.white,
+                    fontSize: 96,
+                    fontWeight: FontWeight.w800,
+                    height: 1)),
+            Text(unit,
+                style: const TextStyle(color: Colors.white60, fontSize: 18)),
+            const SizedBox(height: 6),
+            Text(_hLabel,
+                style: TextStyle(
+                    color: col, fontSize: 20, fontWeight: FontWeight.w700)),
+          ]),
+          if (limit != null)
+            Positioned(right: 4, bottom: 4, child: _limitSign(limit!, 52)),
+        ]),
+      ),
+    );
+  }
+
+  // 8. Лента курса: горизонтальная шкала сверху, скорость крупно
+  Widget _tape() {
+    final col = over ? _red : const Color(0xFFFFB300);
+    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      SizedBox(
+        height: 64,
+        width: double.infinity,
+        child: CustomPaint(painter: _TapePainter(heading, col)),
+      ),
+      const SizedBox(height: 24),
+      Text('${speed.round()}',
+          style: TextStyle(
+              color: over ? _red : Colors.white,
+              fontSize: 150,
+              fontWeight: FontWeight.w800,
+              height: 1)),
+      Text(unit, style: const TextStyle(color: Colors.white60, fontSize: 20)),
+      const SizedBox(height: 14),
+      Text(_hLabel,
+          style: TextStyle(color: col, fontSize: 22, fontWeight: FontWeight.w700)),
+      if (limit != null) ...[
+        const SizedBox(height: 14),
+        _limitSign(limit!, 64),
+      ],
+    ]);
+  }
+
+  // 9. Приборная панель: стрелочный спидометр и компас
+  Widget _gauge() {
+    final col = over ? _red : Colors.white;
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(
+              child: CustomPaint(
+                  painter: _GaugePainter(_frac, _limFrac, over, maxV))),
+          Align(
+            alignment: const Alignment(0, 0.62),
+            child: Text('${speed.round()}',
+                style: TextStyle(
+                    color: col,
+                    fontSize: 54,
+                    fontWeight: FontWeight.w800,
+                    height: 1)),
+          ),
+          Align(
+            alignment: const Alignment(0, 0.92),
+            child: Text(unit,
+                style: const TextStyle(color: Colors.white54, fontSize: 14)),
+          ),
+          Align(
+            alignment: const Alignment(0, -0.45),
+            child: Container(
+              width: 74,
+              height: 74,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white38),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(
+                    heading == null
+                        ? '—'
+                        : _dirs[((heading! % 360) / 45).round() % 8],
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800)),
+                Text(heading == null ? '' : '${heading!.round() % 360}°',
+                    style: const TextStyle(color: Colors.white60, fontSize: 13)),
+              ]),
+            ),
+          ),
+          if (limit != null)
+            Positioned(right: 0, bottom: 0, child: _limitSign(limit!, 48)),
+        ]),
+      ),
+    );
+  }
 
   // 1. HUD: кольцо
   Widget _ring() {
@@ -532,4 +660,137 @@ class _DeerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DeerPainter o) => o.t != t;
+}
+
+
+void _txt(Canvas c, String t, Offset at, double size, Color col,
+    {FontWeight w = FontWeight.w700}) {
+  final tp = TextPainter(
+    text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size, fontWeight: w)),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(c, at - Offset(tp.width / 2, tp.height / 2));
+}
+
+const _cardinal = {0: 'С', 45: 'СВ', 90: 'В', 135: 'ЮВ', 180: 'Ю', 225: 'ЮЗ', 270: 'З', 315: 'СЗ'};
+
+class _CompassRingPainter extends CustomPainter {
+  _CompassRingPainter(this.h, this.col);
+  final double h;
+  final Color col;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero);
+    final r = s.width / 2 - 4;
+    c.drawCircle(ctr, r, Paint()..color = Colors.white12..style = PaintingStyle.stroke..strokeWidth = 1.5);
+    c.save();
+    c.translate(ctr.dx, ctr.dy);
+    c.rotate(-h * math.pi / 180);
+    final tick = Paint()..strokeWidth = 2;
+    for (var d = 0; d < 360; d += 5) {
+      final big = d % 45 == 0;
+      final len = big ? 16.0 : (d % 15 == 0 ? 10.0 : 5.0);
+      c.save();
+      c.rotate(d * math.pi / 180);
+      c.drawLine(Offset(0, -r), Offset(0, -r + len), tick..color = d == 0 ? _red : Colors.white54);
+      if (big) {
+        _txt(c, _cardinal[d]!, Offset(0, -r + 32), d % 90 == 0 ? 20 : 14,
+            d == 0 ? _red : Colors.white70);
+      }
+      c.restore();
+    }
+    c.restore();
+    // неподвижный указатель сверху
+    final tri = Path()
+      ..moveTo(ctr.dx, ctr.dy - r - 2)
+      ..lineTo(ctr.dx - 9, ctr.dy - r - 18)
+      ..lineTo(ctr.dx + 9, ctr.dy - r - 18)
+      ..close();
+    c.drawPath(tri, Paint()..color = col);
+  }
+
+  @override
+  bool shouldRepaint(_CompassRingPainter o) => o.h != h || o.col != col;
+}
+
+class _TapePainter extends CustomPainter {
+  _TapePainter(this.h, this.col);
+  final double? h;
+  final Color col;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width;
+    final hh = h ?? 0;
+    final ppd = w / 100; // пикселей на градус: видно 100°
+    c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, s.height - 10), const Radius.circular(8)),
+        Paint()..color = Colors.white10);
+    final tick = Paint()..strokeWidth = 2;
+    final start = (hh - 55).floor() ~/ 5 * 5;
+    for (var d = start; d <= hh + 55; d += 5) {
+      final x = w / 2 + (d - hh) * ppd;
+      if (x < 4 || x > w - 4) continue;
+      final m = ((d % 360) + 360) % 360;
+      final big = m % 45 == 0;
+      c.drawLine(Offset(x, s.height - 10), Offset(x, s.height - (big ? 28 : (m % 15 == 0 ? 20 : 15))),
+          tick..color = m == 0 ? _red : Colors.white54);
+      if (big) _txt(c, _cardinal[m]!, Offset(x, 16), m % 90 == 0 ? 20 : 14, m == 0 ? _red : Colors.white);
+    }
+    c.drawPath(
+        Path()
+          ..moveTo(w / 2, s.height - 8)
+          ..lineTo(w / 2 - 8, s.height + 4)
+          ..lineTo(w / 2 + 8, s.height + 4)
+          ..close(),
+        Paint()..color = col);
+  }
+
+  @override
+  bool shouldRepaint(_TapePainter o) => o.h != h || o.col != col;
+}
+
+class _GaugePainter extends CustomPainter {
+  _GaugePainter(this.frac, this.limFrac, this.over, this.maxV);
+  final double frac;
+  final double? limFrac;
+  final bool over;
+  final double maxV;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero);
+    final r = s.width / 2 - 14;
+    const a0 = 0.75 * math.pi;
+    const sw = 1.5 * math.pi;
+    final rect = Rect.fromCircle(center: ctr, radius: r);
+    c.drawArc(rect, a0, sw, false,
+        Paint()..color = Colors.white12..style = PaintingStyle.stroke..strokeWidth = 12..strokeCap = StrokeCap.round);
+    c.drawArc(rect, a0, sw * frac, false,
+        Paint()..color = over ? _red : const Color(0xFF4CD964)..style = PaintingStyle.stroke..strokeWidth = 12..strokeCap = StrokeCap.round);
+    final step = maxV > 160 ? 20 : 20;
+    for (var v = 0; v <= maxV; v += step) {
+      final a = a0 + sw * (v / maxV);
+      final p1 = ctr + Offset(math.cos(a), math.sin(a)) * (r - 16);
+      final p2 = ctr + Offset(math.cos(a), math.sin(a)) * (r - 24);
+      c.drawLine(p1, p2, Paint()..color = Colors.white38..strokeWidth = 2);
+      if (v % 40 == 0) {
+        _txt(c, '$v', ctr + Offset(math.cos(a), math.sin(a)) * (r - 40), 12, Colors.white54, w: FontWeight.w500);
+      }
+    }
+    if (limFrac != null) {
+      final a = a0 + sw * limFrac!;
+      c.drawLine(ctr + Offset(math.cos(a), math.sin(a)) * (r - 18),
+          ctr + Offset(math.cos(a), math.sin(a)) * (r + 8),
+          Paint()..color = const Color(0xFFFFB300)..strokeWidth = 4..strokeCap = StrokeCap.round);
+    }
+    final na = a0 + sw * frac;
+    c.drawLine(ctr, ctr + Offset(math.cos(na), math.sin(na)) * (r - 20),
+        Paint()..color = Colors.white..strokeWidth = 3..strokeCap = StrokeCap.round);
+    c.drawCircle(ctr, 7, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter o) => o.frac != frac || o.limFrac != limFrac || o.over != over;
 }

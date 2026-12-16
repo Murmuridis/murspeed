@@ -463,6 +463,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           over: c.overLimit,
           unit: unit,
           maxV: s.mph ? 140 : 220,
+          heading: c.heading,
         ),
       );
     }
