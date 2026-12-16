@@ -1,3 +1,4 @@
+import 'designs.dart';
 import 'skins.dart';
 import 'dart:async';
 import 'dart:ui' show FontFeature;
@@ -231,11 +232,14 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               1 => _horizon(c, landscape),
               2 => _cockpit(c, landscape),
               3 => _feed(c, landscape),
+              4 => GlassDesign(d: _designData(c), landscape: landscape),
+              5 => TilesDesign(d: _designData(c), landscape: landscape),
               _ => _classic(c, landscape),
             };
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onDoubleTap: () => widget.settings.put('layout', (layout + 1) % 4),
+              onDoubleTap: () =>
+                  widget.settings.put('layout', (layout + 1) % kLayoutNames.length),
               child: Container(
                 color: c.overMajor && layout != 1 && !widget.settings.garlandNow
                     ? const Color(0xFF3A0A0A)
@@ -263,6 +267,27 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           },
         ),
       ),
+    );
+  }
+
+  DesignData _designData(DriveController c) {
+    final s = widget.settings;
+    final k = s.mph ? 0.621371 : 1.0;
+    final h = c.target;
+    final d = c.targetDist;
+    final has = h != null && d != null;
+    return DesignData(
+      speed: c.speedKmh * k,
+      unit: s.mph ? 'mph' : 'км/ч',
+      limit: c.limit == null ? null : (c.limit! * k).round(),
+      over: c.overLimit,
+      heading: c.heading,
+      camLabel: has ? c.labelOf(h) : null,
+      camDist: has ? d.round() : null,
+      camColor: has ? kindColor(h.kind) : Colors.transparent,
+      camPolice: has && h.kind == HazardKind.police,
+      camMax: has && h.maxspeed != null ? (h.maxspeed! * k).round() : null,
+      camFrac: has ? (1 - d / c.warnDist).clamp(0.0, 1.0) : 0,
     );
   }
 
