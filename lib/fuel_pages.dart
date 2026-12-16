@@ -19,6 +19,16 @@ const kFuelMid = Color(0xFFC98A00);
 const kFuelBad = Color(0xFFC2412D);
 const kFuelApprox = Color(0xFF6B5BD6);
 
+/// Цена для показа: точная — числом, неточная (NL, BE) — только € / €€ / €€€ по оценке.
+String priceLabel(FuelState st, Station s, [int Function(double?)? fn]) {
+  if (s.price == null) return '—';
+  if (s.exact) return fmtPrice(s.price);
+  final t = st.tierOf(s, fn);
+  return t < 0 ? '≈' : '€' * (t + 1);
+}
+
+String bandWord(int t) => const ['дёшево', 'средне', 'дорого'][t.clamp(0, 2)];
+
 Color tierColor(BuildContext context, int t) => switch (t) {
       0 => kFuelGood,
       1 => kFuelMid,
@@ -101,7 +111,7 @@ class StationTile extends StatelessWidget {
             children: [
               SizedBox(
                 width: 74,
-                child: Text(fmtPrice(s.price),
+                child: Text(priceLabel(st, s),
                     style: TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
@@ -191,13 +201,26 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
             Text('${s.addr} · ${fmtKm(s.dist)}',
                 style: TextStyle(color: hint)),
             const SizedBox(height: 8),
-            Text.rich(TextSpan(children: [
-              TextSpan(
-                  text: fmtPrice(s.price),
-                  style: const TextStyle(
-                      fontSize: 36, fontWeight: FontWeight.w800)),
-              const TextSpan(text: ' €/л', style: TextStyle(fontSize: 16)),
-            ])),
+            if (s.exact || s.price == null)
+              Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: fmtPrice(s.price),
+                    style: const TextStyle(
+                        fontSize: 36, fontWeight: FontWeight.w800)),
+                const TextSpan(text: ' €/л', style: TextStyle(fontSize: 16)),
+              ]))
+            else
+              Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: priceLabel(st, s),
+                    style: TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                        color: tierColor(context, st.tierOf(s)))),
+                TextSpan(
+                    text: st.tierOf(s) < 0 ? '' : '  ${bandWord(st.tierOf(s))}',
+                    style: const TextStyle(fontSize: 18)),
+              ])),
             Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -209,9 +232,9 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                       style:
                           TextStyle(color: kFuelGood, fontWeight: FontWeight.w700))
                 else if (s.price != null)
-                  ApproxBadge(
+                  const ApproxBadge(
                       text:
-                          '≈ индикативная цена: ANWB ${fmtPrice(s.priceRaw)}${s.calib ? ', скорректировано' : ' + ${(s.markup ?? 0.15).toString().replaceAll('.', ',')} €'}')
+                          'точной цены нет: оценка по средней по стране и данным ANWB')
                 else
                   const ApproxBadge(text: 'цены нет'),
                 if (s.upd != null) Text(ago(s.upd), style: TextStyle(color: hint)),
@@ -483,7 +506,7 @@ class BestPage extends StatelessWidget {
     if (top != null) {
       final prices = p.map((s) => s.price!).toList()..sort();
       final med = prices[prices.length ~/ 2];
-      final save = (med - top.price!) * 50;
+      final save = top.exact ? (med - top.price!) * 50 : 0.0;
       children.add(Card(
         margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
         color: kFuelGreen,
@@ -499,19 +522,22 @@ class BestPage extends StatelessWidget {
                       style: const TextStyle(color: Colors.white70)),
                   if (!top.exact) ...[
                     const SizedBox(width: 6),
-                    const ApproxBadge(text: '≈ индикативная'),
+                    const ApproxBadge(text: 'точной цены нет'),
                   ],
                 ]),
                 Text.rich(TextSpan(children: [
                   TextSpan(
-                      text: fmtPrice(top.price),
-                      style: const TextStyle(
-                          fontSize: 46,
+                      text: top.exact
+                          ? fmtPrice(top.price)
+                          : '${bandWord(st.tierOf(top))} ${priceLabel(st, top)}',
+                      style: TextStyle(
+                          fontSize: top.exact ? 46 : 34,
                           fontWeight: FontWeight.w800,
                           color: Colors.white)),
-                  const TextSpan(
-                      text: ' €/л',
-                      style: TextStyle(fontSize: 18, color: Colors.white70)),
+                  if (top.exact)
+                    const TextSpan(
+                        text: ' €/л',
+                        style: TextStyle(fontSize: 18, color: Colors.white70)),
                 ])),
                 Text('${top.flag} ${top.name}',
                     style: const TextStyle(
@@ -556,9 +582,9 @@ class BestPage extends StatelessWidget {
           child: ListTile(
             leading: const ApproxBadge(),
             title: Text(
-                'Возможно дешевле: ${fmtPrice(a.price)} — ${a.flag} ${a.name}, ${fmtKm(a.dist)}'),
+                'Возможно дешевле: ${a.flag} ${a.name}, ${fmtKm(a.dist)} — оценка «${bandWord(st.tierOf(a))}»'),
             subtitle: const Text(
-                'Данные ANWB с поправкой, это не настоящая цена. Проверьте на месте.'),
+                'Точной цены нет, только оценка по данным ANWB. Проверьте на месте.'),
             onTap: () => showStationSheet(context, st, a),
           ),
         ));
@@ -610,7 +636,7 @@ class BestPage extends StatelessWidget {
                             style: TextStyle(color: hint, fontSize: 13)),
                       ]),
                 ),
-                Text(fmtPrice(best?.price),
+                Text(best == null ? '—' : priceLabel(st, best),
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -625,7 +651,7 @@ class BestPage extends StatelessWidget {
     children.add(Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Text(
-          'Франция и Германия — официальные цены. Нидерланды и Бельгия — индикативные цены: данные карты ANWB с поправкой на искажение (калибровка по сверке с картой ANWB и Google Maps).',
+          'Франция и Германия — официальные цены. Нидерланды и Бельгия — точных цен нет, показываем оценку цветом: € дёшево, €€ средне, €€€ дорого (цены ANWB сопоставлены со средней по стране и уровнем ANWB).',
           style: TextStyle(color: hint, fontSize: 12.5)),
     ));
     return Column(children: children);
@@ -875,7 +901,7 @@ class _MapPageState extends State<MapPage> {
                 alignment: Alignment.topCenter,
                 child: GestureDetector(
                   onTap: () => showStationSheet(context, st, s),
-                  child: _Pin(s: s, color: tierColor(context, tierOfS(s)), dark: dark),
+                  child: _Pin(s: s, color: tierColor(context, tierOfS(s)), tier: tierOfS(s), dark: dark),
                 ),
               ),
             Marker(
@@ -923,14 +949,19 @@ class _MapPageState extends State<MapPage> {
 }
 
 class _Pin extends StatelessWidget {
-  const _Pin({required this.s, required this.color, required this.dark});
+  const _Pin({required this.s, required this.color, required this.tier, required this.dark});
   final Station s;
   final Color color;
+  final int tier;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final label = s.price == null ? '⛽' : fmtPrice(s.price).substring(0, 4);
+    final label = s.price == null
+        ? '⛽'
+        : s.exact
+            ? fmtPrice(s.price).substring(0, 4)
+            : (tier < 0 ? '≈' : '€' * (tier + 1));
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -1049,7 +1080,7 @@ class MorePage extends StatelessWidget {
                 const SizedBox(height: 6),
                 note('🇫🇷 Франция — prix-carburants.gouv.fr, Licence Ouverte 2.0, обновление каждые 10 минут.'),
                 note('🇩🇪 Германия — Tankerkönig / MTS-K Bundeskartellamt, CC BY 4.0, в реальном времени, радиус до 25 км.'),
-                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем индикативные цены: данные карты ANWB с поправкой на искажение (в Бельгии не выше официального максимума) и официальные данные: средняя цена CBS (NL), максимальная цена FOD Economie (BE).'),
+                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Вместо цены показываем оценку цветом (€ дёшево, €€ средне, €€€ дорого): данные ANWB сопоставлены со средней ценой по стране (CBS в NL) и максимальной ценой по закону (FOD Economie в BE).'),
                 note('Карта и поиск мест — © OpenStreetMap.'),
                 TextButton.icon(
                   onPressed: () => launchUrl(Uri.parse(kApiBase),

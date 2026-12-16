@@ -210,8 +210,9 @@ class FuelState extends ChangeNotifier {
   /// Оценка станции: для индикативных цен ANWB берём уровень ANWB (как на их карте),
   /// иначе — по месту цены среди станций в списке.
   int tierOf(Station s, [int Function(double?)? fn]) {
-    if (!s.exact && s.price != null && s.tier != null && s.tier! >= 1 && s.tier! <= 3) {
-      return s.tier! - 1;
+    if (!s.exact && s.price != null) {
+      final b = s.band ?? s.tier;
+      if (b != null && b >= 1 && b <= 3) return b - 1;
     }
     return (fn ?? tier)(s.price);
   }
