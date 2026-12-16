@@ -16,6 +16,7 @@ class FuelState extends ChangeNotifier {
     radius = prefs.getInt('fuel_r') ?? 10;
     sortByDist = prefs.getBool('fuel_sortDist') ?? false;
     nav = prefs.getString('fuel_nav') ?? 'ask';
+    showBest = prefs.getBool('fuel_showBest') ?? false;
     final p = prefs.getString('fuel_place');
     if (p != null) {
       try {
@@ -32,6 +33,7 @@ class FuelState extends ChangeNotifier {
   late int radius;
   late bool sortByDist;
   late String nav; // ask | waze | google
+  late bool showBest; // вкладка «Лучшая цена» (по умолчанию скрыта)
   Place? fixedPlace; // null — GPS
 
   Place? center;
@@ -49,7 +51,7 @@ class FuelState extends ChangeNotifier {
   double? _aLat, _aLng;
   int? _aR;
 
-  /// null — все станции, 0 — дёшево, 1 — средне, 2 — дорого.
+  /// null — все станции, 0 — норма, 1 — средне, 2 — дорого.
   int? mapTier;
 
   void setMapTier(int? v) {
@@ -107,6 +109,12 @@ class FuelState extends ChangeNotifier {
   void setSort(bool byDist) {
     sortByDist = byDist;
     prefs.setBool('fuel_sortDist', byDist);
+    notifyListeners();
+  }
+
+  void setShowBest(bool v) {
+    showBest = v;
+    prefs.setBool('fuel_showBest', v);
     notifyListeners();
   }
 
@@ -171,6 +179,8 @@ class FuelState extends ChangeNotifier {
       center = await _locate();
       notifyListeners();
       final c = center!;
+      // Виджет на рабочем столе берёт отсюда последнюю известную позицию.
+      prefs.setString('fuel_lastPos', '${c.lat},${c.lng}');
       final results = await Future.wait<Object?>([
         Api.stations(c.lat, c.lng, radius, fuel),
         Api.refs(fuel).then<Refs?>((r) => r).catchError((_) => null),
@@ -194,7 +204,7 @@ class FuelState extends ChangeNotifier {
     return l;
   }
 
-  /// Оценка цены: 0 — дёшево, 1 — средне, 2 — дорого, -1 — нет цены.
+  /// Оценка цены: 0 — норма, 1 — средне, 2 — дорого, -1 — нет цены.
   int Function(double?) get tier => tierFor(priced);
 
   /// То же для произвольного списка станций (например, видимой области карты).

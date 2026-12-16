@@ -27,7 +27,7 @@ String priceLabel(FuelState st, Station s, [int Function(double?)? fn]) {
   return t < 0 ? '≈' : '€' * (t + 1);
 }
 
-String bandWord(int t) => const ['дёшево', 'средне', 'дорого'][t.clamp(0, 2)];
+String bandWord(int t) => const ['норма', 'средне', 'дорого'][t.clamp(0, 2)];
 
 Color tierColor(BuildContext context, int t) => switch (t) {
       0 => kFuelGood,
@@ -307,7 +307,7 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                     Nav.other(context, s);
                   },
                   icon: const Icon(Icons.map_outlined),
-                  label: const Text('Другой навигатор'),
+                  label: const Text('Навигатор', maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
               const SizedBox(width: 8),
@@ -321,7 +321,7 @@ Future<void> showStationSheet(BuildContext context, FuelState st, Station s) {
                         const SnackBar(content: Text('Адрес скопирован')));
                   },
                   icon: const Icon(Icons.copy),
-                  label: const Text('Адрес'),
+                  label: const Text('Адрес', maxLines: 1),
                 ),
               ),
             ]),
@@ -651,7 +651,7 @@ class BestPage extends StatelessWidget {
     children.add(Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Text(
-          'Франция и Германия — официальные цены. Нидерланды и Бельгия — точных цен нет, показываем оценку цветом: € дёшево, €€ средне, €€€ дорого (цены ANWB сопоставлены со средней по стране и уровнем ANWB).',
+          'Франция и Германия — официальные цены. Нидерланды и Бельгия — точных цен нет, показываем оценку цветом: € норма, €€ средне, €€€ дорого (цены ANWB сопоставлены со средней по стране и уровнем ANWB).',
           style: TextStyle(color: hint, fontSize: 12.5)),
     ));
     return Column(children: children);
@@ -936,7 +936,7 @@ class _MapPageState extends State<MapPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                legend('дёшево', kFuelGood, 0),
+                legend('норма', kFuelGood, 0),
                 legend('средне', kFuelMid, 1),
                 legend('дорого', kFuelBad, 2),
               ],
@@ -1014,6 +1014,13 @@ class MorePage extends StatelessWidget {
                 onChanged: (v) => st.setNav(v ?? 'ask'),
               ),
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.emoji_events_outlined),
+              title: const Text('Вкладка «Лучшая цена»'),
+              subtitle: const Text('Самая дешёвая заправка в четырёх странах'),
+              value: st.showBest,
+              onChanged: st.setShowBest,
+            ),
             ListTile(
               leading: const Icon(Icons.place_outlined),
               title: const Text('Место поиска'),
@@ -1080,7 +1087,7 @@ class MorePage extends StatelessWidget {
                 const SizedBox(height: 6),
                 note('🇫🇷 Франция — prix-carburants.gouv.fr, Licence Ouverte 2.0, обновление каждые 10 минут.'),
                 note('🇩🇪 Германия — Tankerkönig / MTS-K Bundeskartellamt, CC BY 4.0, в реальном времени, радиус до 25 км.'),
-                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Вместо цены показываем оценку цветом (€ дёшево, €€ средне, €€€ дорого): данные ANWB сопоставлены со средней ценой по стране (CBS в NL) и максимальной ценой по закону (FOD Economie в BE).'),
+                note('🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Вместо цены показываем оценку цветом (€ норма, €€ средне, €€€ дорого): данные ANWB сопоставлены со средней ценой по стране (CBS в NL) и максимальной ценой по закону (FOD Economie в BE).'),
                 note('Карта и поиск мест — © OpenStreetMap.'),
                 TextButton.icon(
                   onPressed: () => launchUrl(Uri.parse(kApiBase),

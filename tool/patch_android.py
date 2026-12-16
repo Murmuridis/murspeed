@@ -41,6 +41,14 @@ QUERIES = (
 if '<queries>' not in s:
     s = s.replace('<application', QUERIES + '    <application', 1)
 s = re.sub(r'android:label="[^"]*"', 'android:label="Бродячие артисты"', s, count=1)
+RECEIVER = (
+    '        <receiver android:name="com.murmuridis.murspeed.FuelWidget" android:exported="true">\n'
+    '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>\n'
+    '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/fuel_widget_info"/>\n'
+    '        </receiver>\n'
+)
+if 'FuelWidget' not in s:
+    s = s.replace('</application>', RECEIVER + '    </application>', 1)
 p.write_text(s, encoding='utf-8')
 print('manifest patched')
 
@@ -95,3 +103,16 @@ for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(f'assets/icon/ic_launcher_{d}.png', dst)
 print('icons copied')
+
+# Виджет «Ближайшая заправка с нормальной ценой» (Kotlin + XML из папки tool/widget)
+import re as _re
+man = pathlib.Path('android/app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+pkg = 'com.murmuridis.murspeed'
+kt = pathlib.Path('android/app/src/main/kotlin/' + pkg.replace('.', '/'))
+kt.mkdir(parents=True, exist_ok=True)
+shutil.copy('tool/widget/FuelWidget.kt', kt / 'FuelWidget.kt')
+res = pathlib.Path('android/app/src/main/res')
+for sub, name in (('layout', 'fuel_widget.xml'), ('xml', 'fuel_widget_info.xml'), ('drawable', 'fuel_widget_bg.xml')):
+    (res / sub).mkdir(parents=True, exist_ok=True)
+    shutil.copy(f'tool/widget/{name}', res / sub / name)
+print('widget copied')

@@ -18,7 +18,7 @@ class FuelHome extends StatefulWidget {
 }
 
 class _FuelHomeState extends State<FuelHome> {
-  int _tab = 0;
+  int _tab = 2; // 0 лучшая, 1 рядом, 2 карта, 3 настройки; по умолчанию — карта
   bool _loaded = false;
   String? _shownNotice;
 
@@ -54,6 +54,13 @@ class _FuelHomeState extends State<FuelHome> {
       _shownNotice = n;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(n)));
     }
+  }
+
+  List<int> _ids(FuelState st) => [if (st.showBest) 0, 1, 2, 3];
+
+  int _pos(FuelState st) {
+    final i = _ids(st).indexOf(_tab);
+    return i < 0 ? _ids(st).indexOf(2) : i;
   }
 
   @override
@@ -110,36 +117,42 @@ class _FuelHomeState extends State<FuelHome> {
             ],
           ),
           body: IndexedStack(
-            index: _tab,
+            index: _pos(st),
             children: [
-              BestPage(st: st),
-              NearPage(st: st),
-              _tab == 2 ? MapPage(st: st) : const SizedBox(),
-              MorePage(st: st, upd: widget.upd),
+              for (final id in _ids(st))
+                switch (id) {
+                  0 => BestPage(st: st),
+                  1 => NearPage(st: st),
+                  2 => _tab == 2 ? MapPage(st: st) : const SizedBox(),
+                  _ => MorePage(st: st, upd: widget.upd),
+                },
             ],
           ),
           bottomNavigationBar: NavigationBar(
             height: 60,
-            selectedIndex: _tab,
+            selectedIndex: _pos(st),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: const [
-              NavigationDestination(
-                  icon: Icon(Icons.emoji_events_outlined),
-                  selectedIcon: Icon(Icons.emoji_events),
-                  label: 'Лучшая'),
-              NavigationDestination(
-                  icon: Icon(Icons.local_gas_station_outlined),
-                  selectedIcon: Icon(Icons.local_gas_station),
-                  label: 'Рядом'),
-              NavigationDestination(
-                  icon: Icon(Icons.map_outlined),
-                  selectedIcon: Icon(Icons.map),
-                  label: 'Карта'),
-              NavigationDestination(
-                  icon: Icon(Icons.tune),
-                  selectedIcon: Icon(Icons.tune),
-                  label: 'Настройки'),
+            onDestinationSelected: (i) => setState(() => _tab = _ids(st)[i]),
+            destinations: [
+              for (final id in _ids(st))
+                switch (id) {
+                  0 => const NavigationDestination(
+                      icon: Icon(Icons.emoji_events_outlined),
+                      selectedIcon: Icon(Icons.emoji_events),
+                      label: 'Лучшая'),
+                  1 => const NavigationDestination(
+                      icon: Icon(Icons.local_gas_station_outlined),
+                      selectedIcon: Icon(Icons.local_gas_station),
+                      label: 'Рядом'),
+                  2 => const NavigationDestination(
+                      icon: Icon(Icons.map_outlined),
+                      selectedIcon: Icon(Icons.map),
+                      label: 'Карта'),
+                  _ => const NavigationDestination(
+                      icon: Icon(Icons.tune),
+                      selectedIcon: Icon(Icons.tune),
+                      label: 'Настройки'),
+                },
             ],
           ),
         ),
