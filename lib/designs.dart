@@ -627,12 +627,11 @@ class RadarDesign extends StatelessWidget {
             const SizedBox(height: 8),
             Expanded(child: _grid()),
             const SizedBox(height: 6),
-            SizedBox(height: 44, child: _camera()),
+            SizedBox(height: 60, child: _camera()),
           ]),
         ),
         const SizedBox(width: 12),
-        // справа — радар на всю высоту
-        Expanded(flex: 8, child: _radar(wide: true)),
+        Expanded(flex: 6, child: _radar()),
       ]);
     }
     return Column(children: [
