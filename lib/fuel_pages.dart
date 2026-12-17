@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1187,6 +1189,7 @@ void _showParking(BuildContext context, Parking p) {
         ]),
         const SizedBox(height: 10),
         Text(info),
+        _RatingRow(p),
         if (p.charge != null) _pRow(Icons.payments_outlined, 'Тариф: ${p.charge}'),
         if (p.hours != null) _pRow(Icons.schedule, p.hours!),
         if (p.maxstay != null) _pRow(Icons.timer_outlined, 'Максимум: ${p.maxstay}'),
@@ -1254,4 +1257,73 @@ Future<void> _openUrl(String u) async {
   try {
     await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
   } catch (_) {}
+}
+
+
+/// Рейтинг и число отзывов из Google (через сервер MurFuel; ключ только на сервере).
+class _RatingRow extends StatefulWidget {
+  const _RatingRow(this.p);
+  final Parking p;
+  @override
+  State<_RatingRow> createState() => _RatingRowState();
+}
+
+class _RatingRowState extends State<_RatingRow> {
+  late final Future<Map<String, dynamic>?> _f = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    try {
+      final u = Uri.parse('$kApiBase/api/parking-rating').replace(queryParameters: {
+        'lat': widget.p.lat.toStringAsFixed(6),
+        'lng': widget.p.lng.toStringAsFixed(6),
+        if (widget.p.name.isNotEmpty) 'name': widget.p.name,
+      });
+      final r = await http.get(u, headers: {'User-Agent': kFuelUA}).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      return j['ok'] == true && j['found'] == true ? j : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _f,
+      builder: (c, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+        final j = snap.data;
+        final rating = (j?['rating'] as num?)?.toDouble();
+        final count = (j?['count'] as num?)?.toInt() ?? 0;
+        if (j == null || rating == null) return const SizedBox.shrink();
+        final full = rating.round().clamp(0, 5);
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Text(rating.toStringAsFixed(1).replaceAll('.', ','),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 6),
+            for (var i = 0; i < 5; i++)
+              Icon(i < full ? Icons.star : Icons.star_border, size: 18, color: const Color(0xFFFFB300)),
+            const SizedBox(width: 8),
+            Text('($count ${_reviewWord(count)})', style: const TextStyle(color: Colors.white70)),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+String _reviewWord(int n) {
+  final a = n % 100, b = n % 10;
+  if (a >= 11 && a <= 14) return 'отзывов';
+  if (b == 1) return 'отзыв';
+  if (b >= 2 && b <= 4) return 'отзыва';
+  return 'отзывов';
 }
