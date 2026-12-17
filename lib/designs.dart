@@ -442,11 +442,12 @@ class RadarStats {
 }
 
 class _RadarPainter extends CustomPainter {
-  _RadarPainter(this.blips, this.range, this.heading, this.col);
+  _RadarPainter(this.blips, this.range, this.heading, this.col, {this.bottomPad = 34});
   final List<RadarBlip> blips;
   final double range;
   final double? heading;
   final Color col;
+  final double bottomPad;
 
   void _label(Canvas c, String t, Offset at, double size, Color color) {
     final tp = TextPainter(
@@ -463,9 +464,11 @@ class _RadarPainter extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final cx = s.width / 2;
-    final cy = s.height - 34;
+    final cy = s.height - bottomPad;
     final big = math.min(cy - 10, s.width / 2 - 2);
     if (big <= 20) return;
+    // чем больше радар, тем крупнее подписи, метки и стрелка
+    final k = (big / 110).clamp(1.0, 2.2);
     final ctr = Offset(cx, cy);
     final line = Paint()
       ..color = Colors.white24
@@ -484,15 +487,16 @@ class _RadarPainter extends CustomPainter {
       final rr = big * i / 3;
       c.drawArc(Rect.fromCircle(center: ctr, radius: rr), math.pi, math.pi, false, line);
       final m = (range * i / 3).round();
-      _label(c, '$m м', Offset(cx, cy - rr), 15, Colors.white70);
+      _label(c, '$m м', Offset(cx, cy - rr), 15 * k, Colors.white70);
     }
     // север: красная метка «С» на внешней дуге
     final h = heading;
     if (h != null) {
       final a = -h * math.pi / 180;
       final dx = math.sin(a), dy = -math.cos(a);
-      if (dy > 0.15) {
-        _label(c, 'С', ctr + Offset(dx, dy) * (big - 14), 16, const Color(0xFFFF5A4D));
+      // север показываем на внешней дуге, только когда он впереди (не вылезает за радар)
+      if (dy < -0.15) {
+        _label(c, 'С', ctr + Offset(dx, dy) * (big - 14 * k), 16 * k, const Color(0xFFFF5A4D));
       }
     }
     // камеры
@@ -503,7 +507,7 @@ class _RadarPainter extends CustomPainter {
       if (dy > 0.05) continue; // за спиной не показываем
       final rr = big * (b.dist / range);
       final p = ctr + Offset(math.sin(a), dy) * rr;
-      final rad = b.target ? 13.0 : 9.0;
+      final rad = (b.target ? 13.0 : 9.0) * k;
       c.drawCircle(p, rad, Paint()..color = b.color.withValues(alpha: 0.25));
       c.drawCircle(
           p,
@@ -511,16 +515,16 @@ class _RadarPainter extends CustomPainter {
           Paint()
             ..color = b.color
             ..style = PaintingStyle.stroke
-            ..strokeWidth = b.target ? 3 : 2);
-      c.drawCircle(p, 3.5, Paint()..color = Colors.white);
+            ..strokeWidth = (b.target ? 3 : 2) * k);
+      c.drawCircle(p, 3.5 * k, Paint()..color = Colors.white);
     }
     // стрелка автомобиля
     c.drawPath(
         Path()
-          ..moveTo(cx, cy - 22)
-          ..lineTo(cx - 14, cy + 10)
-          ..lineTo(cx, cy + 2)
-          ..lineTo(cx + 14, cy + 10)
+          ..moveTo(cx, cy - 22 * k)
+          ..lineTo(cx - 14 * k, cy + 10 * k)
+          ..lineTo(cx, cy + 2 * k)
+          ..lineTo(cx + 14 * k, cy + 10 * k)
           ..close(),
         Paint()..color = Colors.white);
   }
@@ -588,20 +592,26 @@ class RadarDesign extends StatelessWidget {
 
   Widget _camera() => CameraStrip(d: d);
 
-  Widget _radar() => LayoutBuilder(
+  Widget _radar({bool wide = false}) => LayoutBuilder(
         builder: (context, b) => Stack(children: [
           Positioned.fill(
             child: CustomPaint(
-                painter: _RadarPainter(blips, range, d.heading, d.over ? const Color(0xFFFF5252) : _ok)),
+                painter: _RadarPainter(blips, range, d.heading,
+                    d.over ? const Color(0xFFFF5252) : _ok,
+                    bottomPad: wide ? 16 : 34)),
           ),
+          // в альбомном режиме курс — в углу, чтобы радар был на всю высоту
           Positioned(
-            left: 0,
-            right: 0,
+            left: wide ? 4 : 0,
+            right: wide ? null : 0,
             bottom: 0,
-            child: Center(
-              child: Text(headingText(d.heading),
-                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
-            ),
+            child: wide
+                ? Text(headingText(d.heading),
+                    style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700))
+                : Center(
+                    child: Text(headingText(d.heading),
+                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+                  ),
           ),
         ]),
       );
@@ -616,17 +626,13 @@ class RadarDesign extends StatelessWidget {
             SizedBox(height: 90, child: _speed()),
             const SizedBox(height: 8),
             Expanded(child: _grid()),
+            const SizedBox(height: 6),
+            SizedBox(height: 44, child: _camera()),
           ]),
         ),
         const SizedBox(width: 12),
-        Expanded(
-          flex: 8,
-          child: Column(children: [
-            Expanded(child: _radar()),
-            const SizedBox(height: 6),
-            SizedBox(height: 60, child: _camera()),
-          ]),
-        ),
+        // справа — радар на всю высоту
+        Expanded(flex: 8, child: _radar(wide: true)),
       ]);
     }
     return Column(children: [
