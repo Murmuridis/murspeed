@@ -818,6 +818,7 @@ class _MapPageState extends State<MapPage> {
       final km = const Distance().as(LengthUnit.Kilometer, c, ne);
       final r = (km * 0.9).ceil().clamp(3, 25);
       st.loadArea(c.latitude, c.longitude, r);
+      st.loadParking(c.latitude, c.longitude, r);
     });
   }
 
@@ -892,6 +893,32 @@ class _MapPageState extends State<MapPage> {
               borderStrokeWidth: 1,
             ),
           ]),
+          if (st.showParking)
+            MarkerLayer(markers: [
+              for (final p in st.parkings)
+                Marker(
+                  point: LatLng(p.lat, p.lng),
+                  width: 28,
+                  height: 28,
+                  child: GestureDetector(
+                    onTap: () => _showParking(context, p),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1565C0),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: const Text('P',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              height: 1)),
+                    ),
+                  ),
+                ),
+            ]),
           MarkerLayer(markers: [
             for (final s in list)
               Marker(
@@ -925,7 +952,25 @@ class _MapPageState extends State<MapPage> {
           ]),
         ],
       ),
-      if (st.loading || st.areaLoading) const LinearProgressIndicator(),
+      if (st.loading || st.areaLoading || st.parkingLoading) const LinearProgressIndicator(),
+      Positioned(
+        right: 10,
+        top: 64,
+        child: FilterChip(
+          avatar: const Icon(Icons.local_parking, size: 18),
+          label: Text(st.showParking ? 'Парковки ${st.parkings.length}' : 'Парковки'),
+          selected: st.showParking,
+          onSelected: (v) {
+            final cam = _ctl.camera;
+            final ne = cam.visibleBounds.northEast;
+            final km = const Distance().as(LengthUnit.Kilometer, cam.center, ne);
+            st.setShowParking(v,
+                lat: cam.center.latitude,
+                lng: cam.center.longitude,
+                r: (km * 0.9).ceil().clamp(1, 4));
+          },
+        ),
+      ),
       Positioned(
         left: 10,
         right: 10,
@@ -1102,4 +1147,68 @@ class MorePage extends StatelessWidget {
       ],
     );
   }
+}
+
+
+void _showParking(BuildContext context, Parking p) {
+  final fee = p.fee == 'yes'
+      ? 'Платная'
+      : p.fee == 'no'
+          ? 'Бесплатная'
+          : 'Оплата не указана';
+  final kind = switch (p.kind) {
+    'multi-storey' => 'Многоэтажная',
+    'underground' => 'Подземная',
+    'surface' => 'Наземная',
+    'street_side' => 'Вдоль дороги',
+    'lane' => 'Вдоль дороги',
+    _ => null,
+  };
+  final info = [fee, if (kind != null) kind, if (p.capacity != null) 'мест: ${p.capacity}'].join(' · ');
+  showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0xFF1565C0), borderRadius: BorderRadius.circular(8)),
+            child: const Text('P', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(p.name.isEmpty ? 'Парковка' : p.name,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(info),
+        const SizedBox(height: 4),
+        const Text('Данные OpenStreetMap: условия и тарифы проверяйте на месте.',
+            style: TextStyle(fontSize: 12, color: Colors.white54)),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () async {
+            Navigator.pop(ctx);
+            final ll = '${p.lat},${p.lng}';
+            for (final u in [
+              Uri.parse('google.navigation:q=$ll&mode=d'),
+              Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$ll&travelmode=driving'),
+            ]) {
+              try {
+                if (await launchUrl(u, mode: LaunchMode.externalApplication)) return;
+              } catch (_) {}
+            }
+          },
+          icon: const Icon(Icons.navigation),
+          label: const Text('Ехать'),
+        ),
+      ]),
+    ),
+  );
 }

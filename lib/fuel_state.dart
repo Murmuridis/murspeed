@@ -7,6 +7,18 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fuel_api.dart';
+import 'sources.dart' show Overpass;
+
+/// Парковка из OpenStreetMap (amenity=parking).
+class Parking {
+  Parking(this.lat, this.lng, this.name, this.fee, this.capacity, this.kind);
+  final double lat;
+  final double lng;
+  final String name;
+  final String? fee; // yes | no | null
+  final String? capacity;
+  final String? kind; // surface | multi-storey | underground | …
+}
 
 final kDefaultPlace = Place(51.6167, 5.5486, 'Veghel (по умолчанию)');
 
@@ -17,6 +29,7 @@ class FuelState extends ChangeNotifier {
     sortByDist = prefs.getBool('fuel_sortDist') ?? false;
     nav = prefs.getString('fuel_nav') ?? 'ask';
     showBest = prefs.getBool('fuel_showBest') ?? false;
+    showParking = prefs.getBool('fuel_parking') ?? false;
     final p = prefs.getString('fuel_place');
     if (p != null) {
       try {
@@ -33,6 +46,7 @@ class FuelState extends ChangeNotifier {
   late int radius;
   late bool sortByDist;
   late String nav; // ask | waze | google
+  late bool showParking; // слой парковок на карте
   late bool showBest; // вкладка «Лучшая цена» (по умолчанию скрыта)
   Place? fixedPlace; // null — GPS
 
@@ -110,6 +124,69 @@ class FuelState extends ChangeNotifier {
     sortByDist = byDist;
     prefs.setBool('fuel_sortDist', byDist);
     notifyListeners();
+  }
+
+  List<Parking> parkings = const [];
+  bool parkingLoading = false;
+  double? _pLat, _pLng;
+  int? _pR;
+
+  void setShowParking(bool v, {double? lat, double? lng, int? r}) {
+    showParking = v;
+    prefs.setBool('fuel_parking', v);
+    notifyListeners();
+    if (v) {
+      final c = center ?? kDefaultPlace;
+      loadParking(lat ?? c.lat, lng ?? c.lng, r ?? radius, force: true);
+    }
+  }
+
+  /// Парковки вокруг точки (радиус до 4 км, чтобы запрос был лёгким).
+  Future<void> loadParking(double lat, double lng, int rKm, {bool force = false}) async {
+    if (!showParking || parkingLoading) return;
+    if (!force &&
+        _pLat != null &&
+        _km(lat, lng, _pLat!, _pLng!) < (_pR! * 0.3) &&
+        (rKm - _pR!).abs() <= _pR! * 0.5) {
+      return;
+    }
+    parkingLoading = true;
+    notifyListeners();
+    try {
+      final r = rKm.clamp(1, 4) * 1000;
+      final j = await Overpass.run(
+          '[out:json][timeout:25];(node["amenity"="parking"](around:$r,$lat,$lng);'
+          'way["amenity"="parking"](around:$r,$lat,$lng););out center tags 200;',
+          timeoutSec: 30);
+      final out = <Parking>[];
+      for (final e in (j['elements'] as List? ?? [])) {
+        final m = e as Map<String, dynamic>;
+        final tags = (m['tags'] as Map?)?.cast<String, dynamic>() ?? {};
+        final acc = tags['access']?.toString();
+        if (acc == 'private' || acc == 'no') continue;
+        final la = (m['lat'] ?? (m['center'] as Map?)?['lat']) as num?;
+        final lo = (m['lon'] ?? (m['center'] as Map?)?['lon']) as num?;
+        if (la == null || lo == null) continue;
+        out.add(Parking(
+          la.toDouble(),
+          lo.toDouble(),
+          (tags['name'] ?? '').toString(),
+          tags['fee']?.toString(),
+          tags['capacity']?.toString(),
+          tags['parking']?.toString(),
+        ));
+      }
+      out.sort((a, b) => _km(lat, lng, a.lat, a.lng).compareTo(_km(lat, lng, b.lat, b.lng)));
+      parkings = out.take(150).toList();
+      _pLat = lat;
+      _pLng = lng;
+      _pR = rKm;
+    } catch (_) {
+      notice = 'Парковки не загрузились. Попробуйте позже.';
+    } finally {
+      parkingLoading = false;
+      notifyListeners();
+    }
   }
 
   void setShowBest(bool v) {
