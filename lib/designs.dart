@@ -224,6 +224,56 @@ Widget _speedBody(DesignData d, Color text, Color sub, Color over, {String label
   ]);
 }
 
+/// Уведомление о камере: когда чисто — точка и подпись без рамки,
+/// когда камера рядом — узкая плашка с крупной дистанцией.
+class CameraStrip extends StatelessWidget {
+  const CameraStrip({super.key, required this.d});
+  final DesignData d;
+
+  @override
+  Widget build(BuildContext context) {
+    if (d.camLabel == null) {
+      return Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: const [
+            Icon(Icons.circle, color: Color(0xFF39FF7A), size: 12),
+            SizedBox(width: 10),
+            Text('Впереди чисто',
+                style: TextStyle(color: Color(0xFF39FF7A), fontSize: 20, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+      );
+    }
+    final col = d.camColor;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+      decoration: BoxDecoration(
+        color: col.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(40),
+        border: Border.all(color: col, width: 1.5),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(d.camPolice ? Icons.local_police : Icons.camera_alt, color: col, size: 28),
+          const SizedBox(width: 12),
+          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(d.camLabel!,
+                style: TextStyle(color: col.withValues(alpha: 0.85), fontSize: 14)),
+            Text('${d.camDist} м',
+                style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700, height: 1)),
+          ]),
+          if (d.camMax != null) ...[
+            const SizedBox(width: 14),
+            limitSign(d.camMax, 44),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 /// 5 · Стекло: тёмно-синие карточки со светящейся каймой.
 class GlassDesign extends StatelessWidget {
   const GlassDesign({super.key, required this.d, required this.landscape});
@@ -252,8 +302,7 @@ class GlassDesign extends StatelessWidget {
         glow: d.over ? const Color(0xFFFF5A5F) : _acc);
     final compass = _card(_compassBody(d, col, Colors.white, 18), glow: _cyan);
     final cam = d.camLabel == null
-        ? _card(_cameraBody(d, Colors.white, const Color(0xFF9AA6D0), const Color(0xFF4CD964)),
-            glow: const Color(0xFF4CD964))
+        ? CameraStrip(d: d)
         : _card(_cameraBody(d, Colors.white, Colors.white70, Colors.white),
             glow: d.camColor, fill: d.camColor.withValues(alpha: 0.16));
     if (landscape) {
@@ -331,7 +380,7 @@ class TilesDesign extends StatelessWidget {
     final clean = d.camLabel == null;
     final ink = const Color(0xFF1A1200);
     final cam = clean
-        ? _t(_cameraBody(d, Colors.white, sub, const Color(0xFF4CD964)))
+        ? CameraStrip(d: d)
         : _t(_cameraBody(d, ink, ink.withValues(alpha: 0.75), ink),
             color: d.camColor);
     if (landscape) {
@@ -537,33 +586,7 @@ class RadarDesign extends StatelessWidget {
         Expanded(child: Row(children: [_stat('Путь', stats.path), _stat('Время', stats.time)])),
       ]);
 
-  Widget _camera() {
-    final clean = d.camLabel == null;
-    final color = clean ? _ok : d.camColor;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.6), width: 1.5),
-      ),
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(clean ? Icons.check_circle : (d.camPolice ? Icons.local_police : Icons.camera_alt),
-                color: color, size: 30),
-            const SizedBox(width: 10),
-            Text(
-                clean
-                    ? 'Впереди чисто'
-                    : '${d.camLabel} · ${d.camDist} м${d.camMax != null ? ' · огр. ${d.camMax}' : ''}',
-                style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget _camera() => CameraStrip(d: d);
 
   Widget _radar() => LayoutBuilder(
         builder: (context, b) => Stack(children: [
@@ -596,9 +619,14 @@ class RadarDesign extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 12),
-        Expanded(flex: 5, child: _radar()),
-        const SizedBox(width: 12),
-        Expanded(flex: 3, child: _camera()),
+        Expanded(
+          flex: 8,
+          child: Column(children: [
+            Expanded(child: _radar()),
+            const SizedBox(height: 6),
+            SizedBox(height: 60, child: _camera()),
+          ]),
+        ),
       ]);
     }
     return Column(children: [
