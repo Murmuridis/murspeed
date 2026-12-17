@@ -11,13 +11,20 @@ import 'sources.dart' show Overpass;
 
 /// Парковка из OpenStreetMap (amenity=parking).
 class Parking {
-  Parking(this.lat, this.lng, this.name, this.fee, this.capacity, this.kind);
+  Parking(this.lat, this.lng, this.name, this.fee, this.capacity, this.kind,
+      {this.charge, this.website, this.hours, this.operator, this.maxstay, this.phone});
   final double lat;
   final double lng;
   final String name;
   final String? fee; // yes | no | null
   final String? capacity;
   final String? kind; // surface | multi-storey | underground | …
+  final String? charge; // тариф, например «2 EUR/hour»
+  final String? website;
+  final String? hours; // opening_hours
+  final String? operator;
+  final String? maxstay;
+  final String? phone;
 }
 
 final kDefaultPlace = Place(51.6167, 5.5486, 'Veghel (по умолчанию)');
@@ -174,6 +181,12 @@ class FuelState extends ChangeNotifier {
           tags['fee']?.toString(),
           tags['capacity']?.toString(),
           tags['parking']?.toString(),
+          charge: tags['charge']?.toString(),
+          website: (tags['website'] ?? tags['contact:website'] ?? tags['url'])?.toString(),
+          hours: tags['opening_hours']?.toString(),
+          operator: tags['operator']?.toString(),
+          maxstay: tags['maxstay']?.toString(),
+          phone: (tags['phone'] ?? tags['contact:phone'])?.toString(),
         ));
       }
       out.sort((a, b) => _km(lat, lng, a.lat, a.lng).compareTo(_km(lat, lng, b.lat, b.lng)));

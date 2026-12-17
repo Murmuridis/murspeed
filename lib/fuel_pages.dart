@@ -1187,6 +1187,11 @@ void _showParking(BuildContext context, Parking p) {
         ]),
         const SizedBox(height: 10),
         Text(info),
+        if (p.charge != null) _pRow(Icons.payments_outlined, 'Тариф: ${p.charge}'),
+        if (p.hours != null) _pRow(Icons.schedule, p.hours!),
+        if (p.maxstay != null) _pRow(Icons.timer_outlined, 'Максимум: ${p.maxstay}'),
+        if (p.operator != null) _pRow(Icons.business, p.operator!),
+        if (p.phone != null) _pRow(Icons.phone_outlined, p.phone!),
         const SizedBox(height: 4),
         const Text('Данные OpenStreetMap: условия и тарифы проверяйте на месте.',
             style: TextStyle(fontSize: 12, color: Colors.white54)),
@@ -1208,7 +1213,45 @@ void _showParking(BuildContext context, Parking p) {
           icon: const Icon(Icons.navigation),
           label: const Text('Ехать'),
         ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _openUrl(
+                  'https://www.google.com/maps/search/?api=1&query=${Uri.encodeQueryComponent('${p.name.isEmpty ? 'parking' : p.name} ${p.lat},${p.lng}')}'),
+              icon: const Icon(Icons.star_outline),
+              label: const Text('Отзывы в Google', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          if (p.website != null) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _openUrl(
+                    p.website!.startsWith('http') ? p.website! : 'https://${p.website!}'),
+                icon: const Icon(Icons.language),
+                label: const Text('Сайт', maxLines: 1),
+              ),
+            ),
+          ],
+        ]),
       ]),
     ),
   );
+}
+
+
+Widget _pRow(IconData i, String t) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(i, size: 18, color: Colors.white60),
+        const SizedBox(width: 8),
+        Expanded(child: Text(t)),
+      ]),
+    );
+
+Future<void> _openUrl(String u) async {
+  try {
+    await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+  } catch (_) {}
 }
