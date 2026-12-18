@@ -144,8 +144,8 @@ class _TipsPageState extends State<TipsPage> {
               isThreeLine: true,
             ),
           ),
-        const Padding(
-          padding: EdgeInsets.all(8),
+        Padding(
+          padding: const EdgeInsets.all(8),
           child: Text(
               'Правила и лимиты меняются — перед поездкой сверяйтесь с дорожными знаками и официальными сайтами.',
               style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
