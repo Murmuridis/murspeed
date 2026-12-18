@@ -126,6 +126,103 @@ class _CompassPainter extends CustomPainter {
   bool shouldRepaint(_CompassPainter o) => o.h != h || o.col != col;
 }
 
+
+/// Лаконичный компас: кольцо из чёрточек, в центре крест и буквы,
+/// красный треугольник на кольце показывает север. Вращается по курсу.
+class _MinimalCompassPainter extends CustomPainter {
+  _MinimalCompassPainter(this.h);
+  final double h;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero);
+    final r = math.min(s.width, s.height) / 2 - 6;
+    if (r <= 20) return;
+    // чёрточки: яркие каждые 30°, остальные приглушены
+    for (var d = 0; d < 360; d += 6) {
+      final a = (d - h) * math.pi / 180;
+      final dir = Offset(math.sin(a), -math.cos(a));
+      final major = d % 30 == 0;
+      c.drawLine(
+          ctr + dir * (r * 0.97),
+          ctr + dir * (r * (major ? 0.84 : 0.90)),
+          Paint()
+            ..color = major ? Colors.white : Colors.white30
+            ..strokeWidth = math.max(2, r * (major ? 0.035 : 0.025))
+            ..strokeCap = StrokeCap.round);
+    }
+    // крест на всю внутреннюю область, вращается вместе с буквами
+    final cross = Paint()
+      ..color = Colors.white30
+      ..strokeWidth = math.max(2, r * 0.02);
+    final west = (270 - h) * math.pi / 180;
+    final north = (0 - h) * math.pi / 180;
+    Offset dirOf(double a) => Offset(math.sin(a), -math.cos(a));
+    c.drawLine(ctr - dirOf(north) * r * 0.62, ctr + dirOf(north) * r * 0.62, cross);
+    c.drawLine(ctr - dirOf(west) * r * 0.62, ctr + dirOf(west) * r * 0.62, cross);
+    // буквы С В Ю З рядом с центром (повёрнуты по курсу, читаются прямо)
+    const names = {0: 'С', 90: 'В', 180: 'Ю', 270: 'З'};
+    names.forEach((d, n) {
+      final a = (d - h) * math.pi / 180;
+      final p = ctr + dirOf(a) * r * 0.52;
+      final tp = TextPainter(
+        text: TextSpan(
+            text: n,
+            style: TextStyle(
+                color: Colors.white,
+                fontSize: r * 0.26,
+                fontWeight: FontWeight.w700)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(c, p - Offset(tp.width / 2, tp.height / 2));
+    });
+    // красный треугольник севера на кольце
+    final nd = dirOf(north);
+    final perp = Offset(-nd.dy, nd.dx);
+    final base = ctr + nd * (r * 0.99);
+    c.drawPath(
+        Path()
+          ..moveTo(base.dx, base.dy)
+          ..lineTo((base - nd * r * 0.15 + perp * r * 0.07).dx, (base - nd * r * 0.15 + perp * r * 0.07).dy)
+          ..lineTo((base - nd * r * 0.15 - perp * r * 0.07).dx, (base - nd * r * 0.15 - perp * r * 0.07).dy)
+          ..close(),
+        Paint()..color = const Color(0xFFFF4A4A));
+    // неподвижная метка направления движения сверху
+    c.drawPath(
+        Path()
+          ..moveTo(ctr.dx, ctr.dy - r - 2)
+          ..lineTo(ctr.dx - r * 0.05, ctr.dy - r + r * 0.07)
+          ..lineTo(ctr.dx + r * 0.05, ctr.dy - r + r * 0.07)
+          ..close(),
+        Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_MinimalCompassPainter o) => o.h != h;
+}
+
+Widget _minimalCompassBody(DesignData d, double labelSize) {
+  return Column(children: [
+    Expanded(
+      child: LayoutBuilder(
+        builder: (context, b) {
+          final sz = math.min(b.maxWidth, b.maxHeight);
+          return Center(
+            child: SizedBox(
+              width: sz,
+              height: sz,
+              child: CustomPaint(painter: _MinimalCompassPainter(d.heading ?? 0)),
+            ),
+          );
+        },
+      ),
+    ),
+    const SizedBox(height: 4),
+    Text(headingText(d.heading),
+        style: TextStyle(color: Colors.white, fontSize: labelSize, fontWeight: FontWeight.w600)),
+  ]);
+}
+
 Widget _compassBody(DesignData d, Color col, Color text, double labelSize) {
   return Column(children: [
     Expanded(
@@ -607,20 +704,16 @@ class RadarDesign extends StatelessWidget {
         },
       );
 
-  Widget _compassBig() => _compassBody(d, _ok, Colors.white, 28);
+  Widget _compassBig() => _minimalCompassBody(d, 28);
 
-  Widget _statBig(String label, String value) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(label, style: const TextStyle(color: Colors.white60, fontSize: 18)),
-              Text(value,
-                  style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w400)),
-            ]),
-          ),
+  Widget _statBig(String label, String value) => Flexible(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: const TextStyle(color: Colors.white60, fontSize: 15)),
+            Text(value,
+                style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w400)),
+          ]),
         ),
       );
 
@@ -664,12 +757,15 @@ class RadarDesign extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         SizedBox(
-          height: 84,
-          child: Row(children: [
+          height: 66,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _statBig('Средняя скорость', stats.avg),
+            const SizedBox(width: 28),
             _statBig('Путь', stats.path),
+            const SizedBox(width: 28),
             _statBig('Время', stats.time),
-            Expanded(flex: 2, child: Padding(padding: const EdgeInsets.all(4), child: _camera())),
+            const SizedBox(width: 28),
+            SizedBox(width: 150, child: Padding(padding: const EdgeInsets.all(4), child: _camera())),
           ]),
         ),
       ]);

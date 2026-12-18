@@ -106,11 +106,14 @@ class _HomeShellState extends State<HomeShell> {
               ctrl: widget.ctrl,
               settings: widget.settings,
               store: widget.store,
-              upd: widget.upd),
+              upd: widget.upd,
+              onFuel: () => setState(() => _tab = 1)),
           FuelHome(st: widget.fuel, active: _tab == 1, upd: widget.upd),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _tab == 0
+          ? null
+          : NavigationBar(
         height: 52,
         backgroundColor: const Color(0xFF101010),
         selectedIndex: _tab,
@@ -137,11 +140,13 @@ class DriveScreen extends StatefulWidget {
       required this.ctrl,
       required this.settings,
       required this.store,
-      required this.upd});
+      required this.upd,
+      this.onFuel});
   final DriveController ctrl;
   final Settings settings;
   final CameraStore store;
   final UpdateService upd;
+  final VoidCallback? onFuel;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -465,6 +470,12 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           ]),
         ),
         const BatteryChip(),
+        if (widget.onFuel != null)
+          IconButton(
+            tooltip: 'Бензин',
+            onPressed: widget.onFuel,
+            icon: const Icon(Icons.local_gas_station, color: Colors.white70),
+          ),
         IconButton(
           onPressed: _openSettings,
           icon: const Icon(Icons.settings, color: Colors.white70),
