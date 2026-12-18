@@ -111,7 +111,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
 
   Widget _scene() => LayoutBuilder(builder: (context, b) {
         final w = b.maxWidth, h = b.maxHeight;
-        final car = h * 0.30;
+        final car = h * 0.34;
         final sz = h * 0.48;
         final cs = h * 0.34;
         final d = widget.d;
@@ -270,7 +270,7 @@ class _RoadPainter extends CustomPainter {
       final a = math.pow(1 - d / _far, 1.2).toDouble();
       final zAbs = n + zBase;
       c.drawLine(Offset(sx(-1, d), sy(d)), Offset(sx(1, d), sy(d)),
-          Paint()..color = WvTheme.road.withValues(alpha: 0.95 * a)..strokeWidth = 1.2);
+          Paint()..color = WvTheme.cyan.withValues(alpha: 0.75 * a)..strokeWidth = 1.3);
       for (final side in const [-1.0, 1.0]) {
         final p = Path();
         var first = true;
@@ -385,7 +385,7 @@ class _RadarPainter extends CustomPainter {
       final arc = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.3
-        ..color = WvTheme.radar.withValues(alpha: 0.55);
+        ..color = WvTheme.radar.withValues(alpha: 0.42);
       for (var i = 1; i <= 3; i++) {
         final r = Rect.fromCenter(center: ctr, width: 2 * rx * i / 3, height: 2 * ry * i / 3);
         c.drawArc(r, math.pi * 1.04, math.pi * 0.92, false, arc);
@@ -395,7 +395,7 @@ class _RadarPainter extends CustomPainter {
               style: const TextStyle(fontFamily: 'Roboto', color: WvTheme.text2, fontSize: 11, fontWeight: FontWeight.w500)),
           textDirection: TextDirection.ltr,
         )..layout();
-        final p = at(55 * math.pi / 180, i / 3);
+        final p = at(-52 * math.pi / 180, i / 3);
         c.drawRRect(
             RRect.fromRectAndRadius(Rect.fromCenter(center: p, width: tp.width + 8, height: tp.height + 2), const Radius.circular(4)),
             Paint()..color = Colors.black.withValues(alpha: 0.7));
