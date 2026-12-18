@@ -142,15 +142,15 @@ class RadarScreen extends StatelessWidget {
         Text('${d.speed.round()}',
               style: TextStyle(
                   color: _digit,
-                  fontSize: h * (_glass ? 0.56 : 0.72),
+                  fontSize: h * (_glass ? 0.6 : 0.72),
                   fontWeight: _glass ? FontWeight.w500 : FontWeight.w400,
                   height: 1.0)),
         Text(d.unit,
             style: TextStyle(
-                color: Colors.white, fontSize: h * (_glass ? 0.095 : 0.1), fontWeight: FontWeight.w500, height: 1.1)),
-        SizedBox(height: h * 0.05),
+                color: Colors.white, fontSize: h * 0.1, fontWeight: FontWeight.w500, height: 1.1)),
+        SizedBox(height: h * 0.03),
         if (d.limit != null)
-          limitSign(d.limit, h * 0.17)
+          limitSign(d.limit, h * 0.15)
         else
           _dash(h * 0.13, color: variant == 2 ? _neon : Colors.white70),
       ]));
@@ -161,7 +161,7 @@ class RadarScreen extends StatelessWidget {
           final maxV = d.unit == 'mph' ? 112.0 : 180.0;
           return Stack(alignment: Alignment.center, children: [
             Positioned.fill(child: CustomPaint(painter: _ArcPainter(d.speed / maxV, d.over))),
-            Padding(padding: EdgeInsets.all(h * 0.12), child: _speedColumn(h * 0.8)),
+            Padding(padding: EdgeInsets.all(h * 0.06), child: _speedColumn(h * 0.88)),
           ]);
         }),
       );
