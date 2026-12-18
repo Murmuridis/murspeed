@@ -136,16 +136,15 @@ class RadarScreen extends StatelessWidget {
 
   // ---------- скорость ----------
 
-  Widget _speedColumn(double h) => Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text('${d.speed.round()}',
+  Widget _speedColumn(double h) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('${d.speed.round()}',
               style: TextStyle(
                   color: _digit,
                   fontSize: h * (_glass ? 0.56 : 0.72),
                   fontWeight: _glass ? FontWeight.w500 : FontWeight.w400,
                   height: 1.0)),
-        ),
         Text(d.unit,
             style: TextStyle(
                 color: Colors.white, fontSize: h * (_glass ? 0.095 : 0.1), fontWeight: FontWeight.w500, height: 1.1)),
@@ -154,7 +153,7 @@ class RadarScreen extends StatelessWidget {
           limitSign(d.limit, h * 0.17)
         else
           _dash(h * 0.13, color: variant == 2 ? _neon : Colors.white70),
-      ]);
+      ]));
 
   Widget _glassSpeed() => _Glass(
         child: LayoutBuilder(builder: (context, b) {
