@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'designs.dart';
+import 'wireframe_vision.dart';
 
 /// Три альбомных вида «Радара» по макетам: 0 — стекло, 1 — контур, 2 — неон.
 /// Размеры считаются от высоты блоков, поэтому пропорции держатся на любом экране.
@@ -45,7 +46,9 @@ class RadarScreen extends StatelessWidget {
     required this.status,
     required this.alarm,
     this.garland,
+    this.animate = true,
   });
+  final bool animate;
   final int variant;
   final DesignData d;
   final List<RadarBlip> blips;
@@ -60,6 +63,10 @@ class RadarScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (variant == 3) return _minimal();
+    if (variant == 4) {
+      return WireframeVision(
+          d: d, blips: blips, range: range, stats: stats, status: status, alarm: alarm, animate: animate);
+    }
     final bg = _glass
         ? BoxDecoration(
             gradient: LinearGradient(
@@ -436,6 +443,9 @@ class _Glass extends StatelessWidget {
         ),
       );
 }
+
+/// Верхняя строка статуса для других экранов этого семейства.
+Widget radarStatusBar(RadarStatus s) => _StatusBar(s: s, glass: false);
 
 class _StatusBar extends StatelessWidget {
   const _StatusBar({required this.s, required this.glass});

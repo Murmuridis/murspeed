@@ -96,6 +96,7 @@ void main() {
           stats: stats,
           status: status,
           alarm: false,
+          animate: false,
           garland: v == 0 ? const SizedBox(height: 70) : null,
         );
 
@@ -104,6 +105,8 @@ void main() {
     await shot('neon', screen(2, data()));
     await shot('minimal', screen(3, data(speed: 0)));
     await shot('minimal_cam', screen(3, data(cam: true, speed: 62, limit: 50)));
+    await shot('wire', screen(4, data(speed: 90, limit: 90)));
+    await shot('wire_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
     await shot('glass_cam', screen(0, data(cam: true, speed: 62, limit: 50)));
     await shot('neon_cam', screen(2, data(cam: true, speed: 62, limit: 50)));
   });

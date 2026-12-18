@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
-    paths: ['lib/radar_family.dart', 'lib/designs.dart', 'test/**', '.github/workflows/preview.yml']
+    paths: ['lib/radar_family.dart', 'lib/designs.dart', 'lib/wireframe_vision.dart', 'test/**', '.github/workflows/preview.yml']
 
 permissions:
   contents: write

@@ -292,7 +292,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               3 => _feed(c, landscape),
               4 => GlassDesign(d: _designData(c), landscape: landscape),
               5 => TilesDesign(d: _designData(c), landscape: landscape),
-              6 || 7 || 8 || 9 => _radarDesign(c, landscape, layout - 6),
+              6 || 7 || 8 || 9 || 10 => _radarDesign(c, landscape, layout > 9 ? 3 : layout - 6),
               _ => _classic(c, landscape),
             };
             return GestureDetector(
