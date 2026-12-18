@@ -1,4 +1,5 @@
 import 'designs.dart';
+import 'radar_family.dart';
 import 'skins.dart';
 import 'dart:async';
 import 'dart:ui' show FontFeature;
@@ -234,8 +235,57 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                 MediaQuery.of(context).orientation == Orientation.landscape;
             final layout = widget.settings.layout;
             final radarFam = layout >= 6;
-            final glass = layout == 6 && landscape;
-            final flat = (layout == 7 || layout == 8) && landscape;
+            const glass = false;
+            const flat = false;
+            if (landscape && radarFam) {
+              final st = widget.store;
+              final camText = st.busy.isNotEmpty
+                  ? 'Камеры: обновляю…'
+                  : 'Камеры: ${st.all.length}${st.anyError ? ' ⚠' : ''}';
+              final k = widget.settings.mph ? 0.621371 : 1.0;
+              final now = DateTime.now();
+              String two(int v) => v.toString().padLeft(2, '0');
+              return GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onDoubleTap: () => widget.settings
+                    .put('layout', (layout + 1) % kLayoutNames.length),
+                child: RadarScreen(
+                  variant: layout - 6,
+                  d: _designData(c),
+                  alarm: c.overMajor,
+                  range: c.radarRange,
+                  blips: [
+                    for (final b in c.blips)
+                      RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind),
+                          b.hazard.id == c.target?.id)
+                  ],
+                  stats: RadarStats(
+                    avg:
+                        '${(c.tripAvg * k).round()} ${widget.settings.mph ? 'mph' : 'км/ч'}',
+                    path:
+                        '${(c.tripKm * k).toStringAsFixed(1)} ${widget.settings.mph ? 'ми' : 'км'}',
+                    dangers: '${st.all.length}',
+                    time: '${two(now.hour)}:${two(now.minute)}',
+                  ),
+                  status: RadarStatus(
+                    gpsOk: c.gpsStatus.toLowerCase().contains('ок'),
+                    gpsText: c.gpsStatus.replaceFirst('ок', 'OK'),
+                    camText: camText,
+                    camError: st.anyError,
+                    update: widget.upd.available,
+                    battery: const BatteryChip(),
+                    onSources: _openSources,
+                    onUpdate: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => UpdatePage(upd: widget.upd))),
+                    onFuel: widget.onFuel,
+                    onSettings: _openSettings,
+                  ),
+                  garland: widget.settings.garlandNow
+                      ? GarlandView(alarm: c.overLimit)
+                      : null,
+                ),
+              );
+            }
             final body = switch (layout) {
               1 => _horizon(c, landscape),
               2 => _cockpit(c, landscape),

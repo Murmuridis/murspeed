@@ -29,6 +29,10 @@ dependencies:
   latlong2: ^0.9.1
   battery_plus: ^6.2.0
 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
 flutter:
   uses-material-design: true
   assets:

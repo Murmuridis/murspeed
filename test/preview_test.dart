@@ -1,0 +1,106 @@
+// Рендерит альбомные виды «Радара» в PNG (2340x1080) для сверки с макетами.
+// Запуск: flutter test test/preview_test.dart  → папка preview/
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:murspeed/designs.dart';
+import 'package:murspeed/radar_family.dart';
+
+Future<void> _font(String family, List<String> files) async {
+  final l = FontLoader(family);
+  for (final f in files) {
+    final file = File(f);
+    if (file.existsSync()) l.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+  }
+  await l.load();
+}
+
+void main() {
+  testWidgets('radar previews', (tester) async {
+    final root = Platform.environment['FLUTTER_ROOT'] ?? '';
+    final dir = '$root/bin/cache/artifacts/material_fonts';
+    await _font('Roboto', [
+      '$dir/Roboto-Light.ttf',
+      '$dir/Roboto-Regular.ttf',
+      '$dir/Roboto-Medium.ttf',
+      '$dir/Roboto-Bold.ttf',
+    ]);
+    await _font('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
+
+    tester.view.physicalSize = const Size(2340, 1080);
+    tester.view.devicePixelRatio = 2.8;
+    addTearDown(tester.view.reset);
+    Directory('preview').createSync(recursive: true);
+
+    DesignData data({bool cam = false, double speed = 0, int? limit}) => DesignData(
+          speed: speed,
+          unit: 'км/ч',
+          limit: limit,
+          over: false,
+          heading: 285,
+          camLabel: cam ? 'Камера скорости' : null,
+          camDist: cam ? 420 : null,
+          camColor: const Color(0xFFFFC107),
+          camPolice: false,
+          camMax: cam ? 50 : null,
+          camFrac: 0.4,
+        );
+    final blips = [
+      const RadarBlip(70, 780, Color(0xFFFFC107), false),
+      const RadarBlip(75, 860, Color(0xFFFF5A4D), true),
+    ];
+    const stats = RadarStats(avg: '4 км/ч', path: '0.0 км', dangers: '32105', time: '15:18');
+    final status = RadarStatus(
+      gpsOk: true,
+      gpsText: 'GPS: OK',
+      camText: 'Камеры: 32105',
+      camError: false,
+      update: false,
+      battery: const Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.battery_full, color: Color(0xFF39FF7A)),
+        SizedBox(width: 4),
+        Text('79%', style: TextStyle(color: Colors.white, fontSize: 16)),
+      ]),
+    );
+
+    Future<void> shot(String name, Widget w) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'Roboto', brightness: Brightness.dark),
+        home: Scaffold(
+          backgroundColor: Colors.black,
+          body: RepaintBoundary(key: key, child: w),
+        ),
+      ));
+      await tester.pump();
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+      final bytes = await tester.runAsync(() async {
+        final img = await boundary.toImage(pixelRatio: 2.8);
+        final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+        return bd!.buffer.asUint8List();
+      });
+      File('preview/$name.png').writeAsBytesSync(bytes!);
+    }
+
+    Widget screen(int v, DesignData d) => RadarScreen(
+          variant: v,
+          d: d,
+          blips: blips,
+          range: 1500,
+          stats: stats,
+          status: status,
+          alarm: false,
+          garland: v == 0 ? const SizedBox(height: 70) : null,
+        );
+
+    await shot('glass', screen(0, data()));
+    await shot('outline', screen(1, data()));
+    await shot('neon', screen(2, data()));
+    await shot('glass_cam', screen(0, data(cam: true, speed: 62, limit: 50)));
+    await shot('neon_cam', screen(2, data(cam: true, speed: 62, limit: 50)));
+  });
+}

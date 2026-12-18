@@ -1,0 +1,35 @@
+name: Preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ['lib/radar_family.dart', 'lib/designs.dart', 'test/**', '.github/workflows/preview.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Render previews
+        run: |
+          export FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
+          echo "root=$FLUTTER_ROOT"; ls "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts" || true
+          flutter test test/preview_test.dart
+      - name: Publish to branch previews
+        run: |
+          cp -r preview /tmp/preview
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout --orphan previews
+          git rm -rf --quiet . || true
+          cp /tmp/preview/*.png .
+          git add *.png
+          git commit -qm "previews ${{ github.sha }}"
+          git push -f origin previews
