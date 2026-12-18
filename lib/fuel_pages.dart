@@ -511,9 +511,10 @@ class BestPage extends StatelessWidget {
       final prices = p.map((s) => s.price!).toList()..sort();
       final med = prices[prices.length ~/ 2];
       final save = top.exact ? (med - top.price!) * 50 : 0.0;
+      final night = Theme.of(context).brightness == Brightness.dark;
       children.add(Card(
         margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-        color: kFuelGreen,
+        color: night ? const Color(0xFF0F2A30) : const Color(0xFF1F9D55),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: DefaultTextStyle(
@@ -561,8 +562,8 @@ class BestPage extends StatelessWidget {
                 const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: kFuelAmber,
-                    foregroundColor: const Color(0xFF231A00),
+                    backgroundColor: night ? const Color(0xFF22D3EE) : Colors.white,
+                    foregroundColor: night ? const Color(0xFF04222A) : const Color(0xFF14663A),
                     minimumSize: const Size.fromHeight(48),
                   ),
                   onPressed: () => st.nav == 'ask'

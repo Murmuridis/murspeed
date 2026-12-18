@@ -154,9 +154,9 @@ class _FuelHomeState extends State<FuelHome> {
             ],
           ),
           bottomNavigationBar: NavigationBar(
-            height: 60,
+            height: 56,
             selectedIndex: _pos(st),
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
             onDestinationSelected: (i) => setState(() => _tab = _ids(st)[i]),
             destinations: [
               for (final id in _ids(st))
@@ -184,7 +184,7 @@ class _FuelHomeState extends State<FuelHome> {
                   _ => const NavigationDestination(
                       icon: Icon(Icons.tune),
                       selectedIcon: Icon(Icons.tune),
-                      label: 'Настройки'),
+                      label: 'Ещё'),
                 },
             ],
           ),
