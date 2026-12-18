@@ -147,17 +147,7 @@ Widget _compassBody(DesignData d, Color col, Color text, double labelSize) {
 
 Widget _cameraBody(DesignData d, Color text, Color sub, Color clear) {
   if (d.camLabel == null) {
-    return Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.check_circle, color: clear, size: 34),
-          const SizedBox(width: 10),
-          Text('Впереди чисто',
-              style: TextStyle(color: clear, fontSize: 24, fontWeight: FontWeight.w600)),
-        ]),
-      ),
-    );
+    return Center(child: Icon(Icons.verified_user, color: clear, size: 56));
   }
   return Column(children: [
     Row(children: [
@@ -233,15 +223,14 @@ class CameraStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (d.camLabel == null) {
+      // впереди чисто: только зелёный щит с галочкой, без подписи
       return Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Row(mainAxisSize: MainAxisSize.min, children: const [
-            Icon(Icons.circle, color: Color(0xFF39FF7A), size: 12),
-            SizedBox(width: 10),
-            Text('Впереди чисто',
-                style: TextStyle(color: Color(0xFF39FF7A), fontSize: 20, fontWeight: FontWeight.w500)),
-          ]),
+          child: Tooltip(
+            message: 'Впереди чисто',
+            child: const Icon(Icons.verified_user, color: Color(0xFF39FF7A), size: 44),
+          ),
         ),
       );
     }
@@ -592,7 +581,50 @@ class RadarDesign extends StatelessWidget {
 
   Widget _camera() => CameraStrip(d: d);
 
-  Widget _radar({bool wide = false}) => LayoutBuilder(
+  /// Альбомный режим: скорость и знак лимита в одном крупном блоке.
+  Widget _speedBig() => LayoutBuilder(
+        builder: (context, b) {
+          final sign = math.min(b.maxWidth * 0.42, b.maxHeight * 0.4);
+          return Column(children: [
+            Expanded(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('${d.speed.round()}',
+                        style: TextStyle(
+                            color: d.over ? const Color(0xFFFF5252) : Colors.white,
+                            fontSize: 190,
+                            fontWeight: FontWeight.w300,
+                            height: 1)),
+                    Text(d.unit, style: const TextStyle(color: Colors.white70, fontSize: 24)),
+                  ]),
+                ),
+              ),
+            ),
+            limitSign(d.limit, sign),
+          ]);
+        },
+      );
+
+  Widget _compassBig() => _compassBody(d, _ok, Colors.white, 28);
+
+  Widget _statBig(String label, String value) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: const TextStyle(color: Colors.white60, fontSize: 18)),
+              Text(value,
+                  style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w400)),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _radar({bool wide = false, bool showHeading = true}) => LayoutBuilder(
         builder: (context, b) => Stack(children: [
           Positioned.fill(
             child: CustomPaint(
@@ -601,6 +633,7 @@ class RadarDesign extends StatelessWidget {
                     bottomPad: wide ? 16 : 34)),
           ),
           // в альбомном режиме курс — в углу, чтобы радар был на всю высоту
+          if (showHeading)
           Positioned(
             left: wide ? 4 : 0,
             right: wide ? null : 0,
@@ -619,19 +652,26 @@ class RadarDesign extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (landscape) {
-      return Row(children: [
+      return Column(children: [
         Expanded(
-          flex: 4,
-          child: Column(children: [
-            SizedBox(height: 90, child: _speed()),
-            const SizedBox(height: 8),
-            Expanded(child: _grid()),
-            const SizedBox(height: 6),
-            SizedBox(height: 60, child: _camera()),
+          child: Row(children: [
+            Expanded(child: _speedBig()),
+            const SizedBox(width: 8),
+            Expanded(child: _radar(wide: true, showHeading: false)),
+            const SizedBox(width: 8),
+            Expanded(child: _compassBig()),
           ]),
         ),
-        const SizedBox(width: 12),
-        Expanded(flex: 6, child: _radar()),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 84,
+          child: Row(children: [
+            _statBig('Средняя скорость', stats.avg),
+            _statBig('Путь', stats.path),
+            _statBig('Время', stats.time),
+            Expanded(flex: 2, child: Padding(padding: const EdgeInsets.all(4), child: _camera())),
+          ]),
+        ),
       ]);
     }
     return Column(children: [
