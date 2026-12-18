@@ -77,6 +77,7 @@ void main() {
           body: RepaintBoundary(key: key, child: w),
         ),
       ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
       await tester.pump();
       final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
       final bytes = await tester.runAsync(() async {

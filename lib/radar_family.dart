@@ -266,6 +266,8 @@ class _Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, b) => Container(
+          width: b.maxWidth,
+          height: b.maxHeight,
           padding: pad,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(math.min(b.maxWidth, b.maxHeight) * radiusFactor),
@@ -451,7 +453,7 @@ class _CompassPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
             text: n,
-            style: TextStyle(color: Colors.white, fontSize: r * 0.22, fontWeight: FontWeight.w500)),
+            style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: r * 0.22, fontWeight: FontWeight.w500)),
         textDirection: TextDirection.ltr,
       )..layout();
       final p = ctr + dir(deg.toDouble()) * (r * 0.5);
@@ -542,7 +544,7 @@ class _DomePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
             text: '${(range * i / 3).round()} м',
-            style: TextStyle(color: Colors.white, fontSize: R * 0.105, fontWeight: FontWeight.w500)),
+            style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: R * 0.105, fontWeight: FontWeight.w500)),
         textDirection: TextDirection.ltr,
       )..layout();
       final at = Offset(cx, cy - rr);
