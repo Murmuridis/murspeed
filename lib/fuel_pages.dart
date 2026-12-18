@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -776,11 +777,68 @@ class _MapPageState extends State<MapPage> {
   final _ctl = MapController();
   Timer? _debounce;
   double? _cLat, _cLng;
+  LatLng? _me; // моё реальное положение (живое)
+  double _acc = 0;
+  StreamSubscription<Position>? _posSub;
 
   FuelState get st => widget.st;
 
   @override
+  void initState() {
+    super.initState();
+    _startLocation();
+  }
+
+  Future<void> _startLocation() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && mounted) {
+        setState(() {
+          _me = LatLng(last.latitude, last.longitude);
+          _acc = last.accuracy;
+        });
+      }
+      _posSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10),
+      ).listen((p) {
+        if (!mounted) return;
+        setState(() {
+          _me = LatLng(p.latitude, p.longitude);
+          _acc = p.accuracy;
+        });
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  Future<void> _goMe() async {
+    var m = _me;
+    if (m == null) {
+      try {
+        final p = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)));
+        m = LatLng(p.latitude, p.longitude);
+        if (mounted) setState(() => _me = m);
+      } catch (_) {}
+    }
+    if (m == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось определить место. Включите геолокацию и разрешите доступ.')));
+      }
+      return;
+    }
+    try {
+      _ctl.move(m, math.max(_ctl.camera.zoom, 15));
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
+    _posSub?.cancel();
     _debounce?.cancel();
     super.dispose();
   }
@@ -892,6 +950,15 @@ class _MapPageState extends State<MapPage> {
               borderColor: kFuelGreen,
               borderStrokeWidth: 1,
             ),
+            if (_me != null && _acc > 15)
+              CircleMarker(
+                point: _me!,
+                radius: _acc.clamp(15, 500).toDouble(),
+                useRadiusInMeter: true,
+                color: const Color(0x222A7BF6),
+                borderColor: const Color(0x552A7BF6),
+                borderStrokeWidth: 1,
+              ),
           ]),
           if (st.showParking)
             MarkerLayer(markers: [
@@ -931,21 +998,20 @@ class _MapPageState extends State<MapPage> {
                   child: _Pin(s: s, color: tierColor(context, tierOfS(s)), tier: tierOfS(s), dark: dark),
                 ),
               ),
-            Marker(
-              point: center,
-              width: 20,
-              height: 20,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2A7BF6),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black26, blurRadius: 4)
-                  ],
+            if (_me != null || (st.center?.gps ?? false))
+              Marker(
+                point: _me ?? center,
+                width: 22,
+                height: 22,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A7BF6),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 5)],
+                  ),
                 ),
               ),
-            ),
           ]),
           const RichAttributionWidget(attributions: [
             TextSourceAttribution('OpenStreetMap contributors'),
@@ -969,6 +1035,15 @@ class _MapPageState extends State<MapPage> {
                 lng: cam.center.longitude,
                 r: (km * 0.9).ceil().clamp(1, 4));
           },
+        ),
+      ),
+      Positioned(
+        right: 10,
+        bottom: 24,
+        child: FloatingActionButton(
+          heroTag: 'fuelMyLoc',
+          onPressed: _goMe,
+          child: const Icon(Icons.my_location),
         ),
       ),
       Positioned(
