@@ -1,11 +1,33 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Интересные факты и советы для автомобилиста (работает без интернета).
 class Tip {
-  const Tip(this.cat, this.title, this.text);
+  const Tip(this.cat, this.title, this.text, {this.src = '', this.mine = false});
   final int cat; // индекс в kTipCats
   final String title;
   final String text;
+  final String src; // источник: ссылка или название
+  final bool mine; // добавлено пользователем
+
+  Map<String, dynamic> toJson() => {'c': cat, 't': title, 'x': text, 's': src};
+  static Tip fromJson(Map<String, dynamic> j) => Tip(
+      (j['c'] as num?)?.toInt() ?? 5, '${j['t'] ?? ''}', '${j['x'] ?? ''}',
+      src: '${j['s'] ?? ''}', mine: true);
+}
+
+bool _isUrl(String s) => RegExp(r'^(https?://|www\.)', caseSensitive: false).hasMatch(s.trim()) ||
+    RegExp(r'^[\w-]+(\.[\w-]+)+(/\S*)?$').hasMatch(s.trim());
+
+Future<void> _openSrc(String s) async {
+  var u = s.trim();
+  if (!u.startsWith('http')) u = 'https://$u';
+  try {
+    await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+  } catch (_) {}
 }
 
 const kTipCats = ['Все', 'Экономия', 'Безопасность', 'Зима', 'Европа', 'Факты'];
@@ -57,10 +79,87 @@ class TipsPage extends StatefulWidget {
 class _TipsPageState extends State<TipsPage> {
   int _cat = 0;
   late int _daily;
+  List<Tip> _user = [];
+  SharedPreferences? _sp;
+
+  Future<void> _loadUser() async {
+    _sp = await SharedPreferences.getInstance();
+    try {
+      final raw = _sp!.getString('fuel_userTips');
+      if (raw != null) {
+        _user = [for (final j in jsonDecode(raw) as List) Tip.fromJson(j as Map<String, dynamic>)];
+      }
+    } catch (_) {}
+    if (mounted) setState(() {});
+  }
+
+  void _saveUser() {
+    _sp?.setString('fuel_userTips', jsonEncode([for (final t in _user) t.toJson()]));
+  }
+
+  Future<void> _add() async {
+    final title = TextEditingController();
+    final text = TextEditingController();
+    final src = TextEditingController();
+    var cat = _cat == 0 ? 5 : _cat;
+    String? err;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Свой совет'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<int>(
+                value: cat,
+                decoration: const InputDecoration(labelText: 'Рубрика'),
+                items: [for (var i = 1; i < kTipCats.length; i++) DropdownMenuItem(value: i, child: Text(kTipCats[i]))],
+                onChanged: (v) => set(() => cat = v ?? cat),
+              ),
+              TextField(controller: title, decoration: const InputDecoration(labelText: 'Заголовок')),
+              TextField(
+                  controller: text,
+                  minLines: 2,
+                  maxLines: 6,
+                  decoration: const InputDecoration(labelText: 'Текст')),
+              TextField(
+                  controller: src,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                      labelText: 'Источник', hintText: 'Ссылка или название', helperText: 'Сайт, книга, ПДД и т. п.')),
+              if (err != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(err!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+            FilledButton(
+              onPressed: () {
+                if (title.text.trim().isEmpty || text.text.trim().isEmpty) {
+                  set(() => err = 'Заполните заголовок и текст');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Добавить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      setState(() => _user.insert(0, Tip(cat, title.text.trim(), text.text.trim(), src: src.text.trim(), mine: true)));
+      _saveUser();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadUser();
     final now = DateTime.now();
     _daily = now.difference(DateTime(now.year)).inDays % kTips.length;
   }
@@ -77,7 +176,7 @@ class _TipsPageState extends State<TipsPage> {
   @override
   Widget build(BuildContext context) {
     final list = [
-      for (final t in kTips)
+      for (final t in [..._user, ...kTips])
         if (_cat == 0 || t.cat == _cat) t
     ];
     final daily = kTips[_daily];
@@ -130,16 +229,54 @@ class _TipsPageState extends State<TipsPage> {
               ),
           ]),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _add,
+            icon: const Icon(Icons.add),
+            label: const Text('Добавить свой совет с источником'),
+          ),
+        ),
         for (final t in list)
           Card(
             child: ListTile(
-              leading: Icon(_icons[t.cat]),
+              leading: Icon(_icons[t.cat.clamp(0, 5)]),
               title: Text(t.title,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
+              trailing: t.mine
+                  ? IconButton(
+                      tooltip: 'Удалить',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () {
+                        setState(() => _user.remove(t));
+                        _saveUser();
+                      },
+                    )
+                  : null,
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(t.text, style: const TextStyle(height: 1.3)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.text, style: const TextStyle(height: 1.3)),
+                  if (t.src.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: InkWell(
+                        onTap: _isUrl(t.src) ? () => _openSrc(t.src) : null,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(_isUrl(t.src) ? Icons.link : Icons.menu_book_outlined,
+                              size: 15, color: cs.primary),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text('Источник: ${t.src}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: cs.primary)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
               ),
               isThreeLine: true,
             ),
@@ -147,7 +284,7 @@ class _TipsPageState extends State<TipsPage> {
         Padding(
           padding: const EdgeInsets.all(8),
           child: Text(
-              'Правила и лимиты меняются — перед поездкой сверяйтесь с дорожными знаками и официальными сайтами.',
+              'Встроенные советы написаны по общим сведениям и без ссылок на источники: проверяйте их. Правила и лимиты меняются — сверяйтесь с дорожными знаками и официальными сайтами.',
               style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         ),
       ],
