@@ -59,6 +59,7 @@ class RadarScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (variant == 3) return _minimal();
     final bg = _glass
         ? BoxDecoration(
             gradient: LinearGradient(
@@ -97,6 +98,154 @@ class RadarScreen extends StatelessWidget {
       Expanded(flex: 30, child: _glass ? _glassBottom() : _flatBottom()),
     ]);
   }
+
+
+  // ---------- «Минимал»: макет «Вариант 4 — Крупная скорость» ----------
+
+  static const _mGreen = Color(0xFF00E600);
+  static const _mGray = Color(0xFFA0A0A0);
+
+  Widget _minimal() {
+    return Container(
+      color: alarm ? const Color(0xFF200000) : Colors.black,
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      child: LayoutBuilder(builder: (context, b) {
+        return Container(
+          padding: EdgeInsets.fromLTRB(b.maxHeight * 0.03, 6, b.maxHeight * 0.03, b.maxHeight * 0.03),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(b.maxHeight * 0.1),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.6),
+          ),
+          child: Column(children: [
+            _StatusBar(s: status, glass: false),
+            const SizedBox(height: 4),
+            Expanded(
+              flex: 62,
+              child: Row(children: [
+                Expanded(flex: 12, child: _mSpeed()),
+                Expanded(flex: 15, child: _radarMin()),
+                Container(width: 1.4, margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 6), color: Colors.white38),
+                Expanded(flex: 10, child: _mCompass()),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Expanded(flex: 24, child: _mBottom()),
+          ]),
+        );
+      }),
+    );
+  }
+
+  Widget _radarMin() => LayoutBuilder(
+        builder: (context, b) => CustomPaint(
+          size: Size(b.maxWidth, b.maxHeight),
+          painter: _DomePainter(
+              blips: blips, range: range, mode: 3, col: _mGreen, flatMin: true),
+        ),
+      );
+
+  Widget _mSpeed() => LayoutBuilder(builder: (context, b) {
+        final sz = math.min(b.maxWidth, b.maxHeight);
+        final maxV = d.unit == 'mph' ? 155.0 : 250.0;
+        return Center(
+          child: SizedBox(
+            width: sz,
+            height: sz,
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned.fill(
+                  child: CustomPaint(painter: _MinArcPainter(d.speed / maxV, d.over))),
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('${d.speed.round()}',
+                      style: TextStyle(
+                          fontFamily: 'Roboto',
+                          color: d.over ? const Color(0xFFFF3330) : Colors.white,
+                          fontSize: sz * 0.58,
+                          fontWeight: FontWeight.w700,
+                          height: 1.0)),
+                ),
+                Text(d.unit.toUpperCase(),
+                    style: TextStyle(
+                        fontFamily: 'Roboto',
+                        color: Colors.white,
+                        fontSize: sz * 0.14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.0)),
+              ]),
+            ]),
+          ),
+        );
+      });
+
+  Widget _mCompass() => Column(children: [
+        Expanded(
+          child: LayoutBuilder(builder: (context, b) {
+            final sz = math.min(b.maxWidth, b.maxHeight);
+            return Center(
+              child: SizedBox(
+                width: sz,
+                height: sz,
+                child: CustomPaint(painter: _MinCompassPainter(d.heading ?? 0)),
+              ),
+            );
+          }),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(headingText(d.heading),
+              style: const TextStyle(
+                  fontFamily: 'Roboto', color: Colors.white, fontSize: 36, fontWeight: FontWeight.w500, height: 1.1)),
+        ),
+      ]);
+
+  Widget _mBottom() => LayoutBuilder(builder: (context, b) {
+        final h = b.maxHeight;
+        Widget div() => Container(width: 1.2, height: h * 0.6, color: Colors.white38);
+        Widget stat(int flex, IconData icon, String label, String value) => Expanded(
+              flex: flex,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, color: Colors.white, size: h * 0.46),
+                    SizedBox(width: h * 0.1),
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(label, style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: h * 0.17, height: 1.1)),
+                      Text(value,
+                          style: TextStyle(
+                              fontFamily: 'Roboto', color: Colors.white, fontSize: h * 0.42, fontWeight: FontWeight.w700, height: 1.05)),
+                    ]),
+                  ]),
+                ),
+              ),
+            );
+        final active = d.camLabel != null;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(h * 0.45),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1.4),
+            color: const Color(0xFF0A0A0A),
+          ),
+          child: Row(children: [
+            stat(10, Icons.speed, 'Средняя скорость', stats.avg),
+            div(),
+            stat(8, Icons.route, 'Путь', stats.path),
+            div(),
+            stat(8, Icons.timer_outlined, 'Время', stats.time),
+            div(),
+            Expanded(
+              flex: active ? 4 : 3,
+              child: Center(
+                child: active
+                    ? Padding(padding: const EdgeInsets.all(4), child: CameraStrip(d: d))
+                    : Icon(Icons.gpp_good_outlined, color: _mGreen, size: h * 0.6),
+              ),
+            ),
+          ]),
+        );
+      });
 
   // ---------- общие мелочи ----------
 
@@ -484,8 +633,94 @@ class _CompassPainter extends CustomPainter {
   bool shouldRepaint(_CompassPainter o) => o.h != h || o.accent != accent;
 }
 
+
+class _MinArcPainter extends CustomPainter {
+  _MinArcPainter(this.frac, this.over);
+  final double frac;
+  final bool over;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final r = math.min(s.width, s.height) / 2 - 8;
+    if (r <= 20) return;
+    final rect = Rect.fromCircle(center: s.center(Offset.zero), radius: r);
+    const start = 128 * math.pi / 180, sweep = 284 * math.pi / 180;
+    final w = math.max(8.0, r * 0.11);
+    c.drawArc(rect, start, sweep, false,
+        Paint()..color = const Color(0xFF2A2A2A)..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.butt);
+    final f = frac.clamp(0.0, 1.0);
+    if (f <= 0) return;
+    c.drawArc(rect, start, sweep * math.max(f, 0.03), false,
+        Paint()
+          ..color = over ? const Color(0xFFFF3330) : const Color(0xFF00E600)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.butt);
+  }
+
+  @override
+  bool shouldRepaint(_MinArcPainter o) => o.frac != frac || o.over != over;
+}
+
+/// Компас «Минимал»: неподвижные буквы и деления, зелёный треугольник — север
+/// относительно направления движения.
+class _MinCompassPainter extends CustomPainter {
+  _MinCompassPainter(this.h);
+  final double h;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero);
+    final r = math.min(s.width, s.height) / 2 - 2;
+    if (r <= 20) return;
+    Offset dir(double deg) {
+      final a = deg * math.pi / 180;
+      return Offset(math.sin(a), -math.cos(a));
+    }
+
+    for (var d = 0; d < 360; d += 5) {
+      final big = d % 30 == 0;
+      c.drawLine(
+          ctr + dir(d.toDouble()) * (r * 0.97),
+          ctr + dir(d.toDouble()) * (r * (big ? 0.84 : 0.9)),
+          Paint()
+            ..color = Colors.white.withValues(alpha: big ? 1 : 0.8)
+            ..strokeWidth = math.max(1.4, r * (big ? 0.03 : 0.02)));
+    }
+    final cross = Paint()..color = Colors.white.withValues(alpha: 0.6)..strokeWidth = math.max(1.2, r * 0.012);
+    c.drawLine(ctr + dir(0) * r * 0.2, ctr - dir(0) * r * 0.2, cross);
+    c.drawLine(ctr + dir(90) * r * 0.2, ctr - dir(90) * r * 0.2, cross);
+    const names = {0: 'С', 90: 'В', 180: 'Ю', 270: 'З'};
+    names.forEach((deg, n) {
+      final tp = TextPainter(
+        text: TextSpan(
+            text: n,
+            style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: r * 0.25, fontWeight: FontWeight.w500)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final p = ctr + dir(deg.toDouble()) * (r * 0.62);
+      tp.paint(c, p - Offset(tp.width / 2, tp.height / 2));
+    });
+    final nd = dir(-h);
+    final pd = Offset(-nd.dy, nd.dx);
+    final base = ctr + nd * (r * 0.8);
+    final tip = ctr + nd * (r * 1.04);
+    c.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo((base + pd * r * 0.08).dx, (base + pd * r * 0.08).dy)
+          ..lineTo((base - pd * r * 0.08).dx, (base - pd * r * 0.08).dy)
+          ..close(),
+        Paint()..color = const Color(0xFF00E600));
+  }
+
+  @override
+  bool shouldRepaint(_MinCompassPainter o) => o.h != h;
+}
+
 class _DomePainter extends CustomPainter {
-  _DomePainter({required this.blips, required this.range, required this.mode, required this.col});
+  _DomePainter({required this.blips, required this.range, required this.mode, required this.col, this.flatMin = false});
+  final bool flatMin;
   final List<RadarBlip> blips;
   final double range;
   final int mode; // 0 стекло, 1 контур, 2 неон
@@ -493,7 +728,7 @@ class _DomePainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final pad = s.height * (mode == 0 ? 0.2 : 0.16);
+    final pad = s.height * (flatMin ? 0.1 : (mode == 0 ? 0.2 : 0.16));
     final cx = s.width / 2, cy = s.height - pad;
     final R = math.min(cy - 4, s.width / 2 - 3);
     if (R <= 30) return;
@@ -513,6 +748,7 @@ class _DomePainter extends CustomPainter {
       c.drawArc(dome, math.pi, math.pi, false,
           Paint()..color = const Color(0xFF8FB0FF).withValues(alpha: 0.7)..style = PaintingStyle.stroke..strokeWidth = 2.4);
     }
+    if (!flatMin) {
     // свечение и линия горизонта под радаром
     final hy = cy + R * 0.12;
     final glow = Rect.fromCenter(center: Offset(cx, hy), width: R * 1.9, height: R * 0.3);
@@ -523,6 +759,7 @@ class _DomePainter extends CustomPainter {
         Paint()
           ..shader = LinearGradient(colors: [Colors.transparent, hc, Colors.transparent], stops: const [0.0, 0.5, 1.0]).createShader(lineRect)
           ..strokeWidth = 2.2);
+    }
 
     // сектор по ходу движения
     final half = 11 * math.pi / 180;
@@ -531,7 +768,7 @@ class _DomePainter extends CustomPainter {
       ..lineTo(cx - math.sin(half) * R, cy - math.cos(half) * R)
       ..arcTo(Rect.fromCircle(center: ctr, radius: R), -math.pi / 2 - half, half * 2, false)
       ..close();
-    c.drawPath(cone, Paint()..color = col.withValues(alpha: glassy ? 0.55 : 0.42));
+    c.drawPath(cone, Paint()..color = flatMin ? const Color(0xFF1B6B1B) : col.withValues(alpha: glassy ? 0.55 : 0.42));
 
     // дуги и подписи дальности
     final line = Paint()
@@ -561,7 +798,9 @@ class _DomePainter extends CustomPainter {
       final dy = -math.cos(a);
       if (dy > 0.05) continue;
       final p = ctr + Offset(math.sin(a), dy) * (R * (b.dist / range));
-      final bc = mode == 2 ? (b.target ? _neon : Colors.white) : b.color;
+      final bc = flatMin
+          ? (b.target ? const Color(0xFFFF3330) : const Color(0xFFFFC400))
+          : (mode == 2 ? (b.target ? _neon : Colors.white) : b.color);
       final rad = R * (b.target ? 0.085 : 0.075);
       c.drawCircle(p, rad, Paint()..color = bc.withValues(alpha: 0.25));
       c.drawCircle(p, rad,
