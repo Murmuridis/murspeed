@@ -233,14 +233,16 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final landscape =
                 MediaQuery.of(context).orientation == Orientation.landscape;
             final layout = widget.settings.layout;
+            final radarFam = layout >= 6;
             final glass = layout == 6 && landscape;
+            final flat = (layout == 7 || layout == 8) && landscape;
             final body = switch (layout) {
               1 => _horizon(c, landscape),
               2 => _cockpit(c, landscape),
               3 => _feed(c, landscape),
               4 => GlassDesign(d: _designData(c), landscape: landscape),
               5 => TilesDesign(d: _designData(c), landscape: landscape),
-              6 => _radarDesign(c, landscape),
+              6 || 7 || 8 => _radarDesign(c, landscape, layout - 6),
               _ => _classic(c, landscape),
             };
             return GestureDetector(
@@ -266,13 +268,13 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    _statusRow(c, glass: glass),
+                    _statusRow(c, glass: glass || flat, flat: flat),
                     if (widget.settings.garlandNow)
                       GarlandView(alarm: c.overLimit)
                     else
                       const SizedBox(height: 8),
                     Expanded(child: _hud(body)),
-                    if (widget.settings.showTrip && layout != 6)
+                    if (widget.settings.showTrip && !radarFam)
                       layout == 0
                           ? TripTiles(
                               c: c,
@@ -310,12 +312,13 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _radarDesign(DriveController c, bool landscape) {
+  Widget _radarDesign(DriveController c, bool landscape, int variant) {
     final s = widget.settings;
     final k = s.mph ? 0.621371 : 1.0;
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
     return RadarDesign(
+      variant: variant,
       d: _designData(c),
       landscape: landscape,
       range: c.radarRange,
@@ -444,7 +447,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     ]);
   }
 
-  Widget _statusRow(DriveController c, {bool glass = false}) {
+  Widget _statusRow(DriveController c, {bool glass = false, bool flat = false}) {
     Widget chip(String t, {Color? color, VoidCallback? onTap}) => Padding(
           padding: const EdgeInsets.only(right: 10),
           child: GestureDetector(
@@ -458,7 +461,9 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     final camText = loading
         ? 'Камеры: обновляю…'
         : 'Камеры: ${st.all.length}${st.anyError ? ' ⚠' : ''}';
-    Widget pill(Widget w) => glass
+    Widget pill(Widget w) => flat
+        ? w
+        : glass
         ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
             decoration: BoxDecoration(
@@ -472,12 +477,26 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       final gpsOk = c.gpsStatus.toLowerCase().contains('ок');
       return Row(children: [
         pill(Row(mainAxisSize: MainAxisSize.min, children: [
+          if (flat)
+            Container(
+              padding: const EdgeInsets.all(2),
+              margin: const EdgeInsets.only(right: 0),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white70, width: 1.4),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset('assets/icon/ic_launcher_xxhdpi.png', width: 32, height: 32),
+              ),
+            )
+          else
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Image.asset('assets/icon/ic_launcher_xxhdpi.png',
                 width: 34, height: 34, filterQuality: FilterQuality.medium),
           ),
-          const SizedBox(width: 12),
+          if (flat) Container(width: 1, height: 26, margin: const EdgeInsets.symmetric(horizontal: 14), color: Colors.white54) else const SizedBox(width: 12),
           Icon(Icons.circle, size: 12, color: gpsOk ? const Color(0xFF39FF7A) : Colors.orangeAccent),
           const SizedBox(width: 8),
           Text(c.gpsStatus.replaceFirst('ок', 'OK'),
@@ -499,6 +518,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         ])),
         const Spacer(),
         pill(Row(mainAxisSize: MainAxisSize.min, children: [
+          if (flat) Container(width: 1, height: 26, margin: const EdgeInsets.only(right: 14), color: Colors.white54),
           const BatteryChip(),
           if (widget.onFuel != null)
             IconButton(
