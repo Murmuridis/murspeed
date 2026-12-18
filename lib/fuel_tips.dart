@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'tips_sources.dart';
+
 /// Интересные факты и советы для автомобилиста (работает без интернета).
 class Tip {
-  const Tip(this.cat, this.title, this.text, {this.src = '', this.mine = false});
+  const Tip(this.cat, this.title, this.text, {this.src = '', this.mine = false, this.web = false});
   final int cat; // индекс в kTipCats
   final String title;
   final String text;
   final String src; // источник: ссылка или название
   final bool mine; // добавлено пользователем
+  final bool web; // подтянуто с сайта-источника
 
   Map<String, dynamic> toJson() => {'c': cat, 't': title, 'x': text, 's': src};
   static Tip fromJson(Map<String, dynamic> j) => Tip(
@@ -30,7 +33,7 @@ Future<void> _openSrc(String s) async {
   } catch (_) {}
 }
 
-const kTipCats = ['Все', 'Экономия', 'Безопасность', 'Зима', 'Европа', 'Факты'];
+const kTipCats = ['Все', 'Экономия', 'Безопасность', 'Зима', 'Европа', 'Факты', 'Из источников'];
 
 const kTips = <Tip>[
   Tip(1, 'Скорость решает', 'Расход растёт с квадратом сопротивления воздуха: на 130 км/ч машина съедает заметно больше, чем на 110 — часто на 15–20%. Разница во времени на 100 км при этом всего около 8 минут.'),
@@ -80,16 +83,118 @@ class _TipsPageState extends State<TipsPage> {
   int _cat = 0;
   late int _daily;
   List<Tip> _user = [];
+  TipsSources? _ts;
+  bool _refreshing = false;
   SharedPreferences? _sp;
 
   Future<void> _loadUser() async {
     _sp = await SharedPreferences.getInstance();
+    _ts = await TipsSources.load();
+    if (_ts!.stale) _refresh();
     try {
       final raw = _sp!.getString('fuel_userTips');
       if (raw != null) {
         _user = [for (final j in jsonDecode(raw) as List) Tip.fromJson(j as Map<String, dynamic>)];
       }
     } catch (_) {}
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _refresh({String? only}) async {
+    final ts = _ts;
+    if (ts == null || _refreshing) return;
+    setState(() => _refreshing = true);
+    await ts.refresh(only: only);
+    if (mounted) setState(() => _refreshing = false);
+  }
+
+  List<Tip> get _webTips => [
+        for (final t in _ts?.tips ?? const <WebTip>[])
+          Tip(6, t.title, t.text, src: t.link, web: true)
+      ];
+
+  Future<void> _sources() async {
+    final ts = _ts;
+    if (ts == null) return;
+    final c = TextEditingController();
+    String? err;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Источники советов', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Вставьте адрес сайта или ленты RSS. Приложение само берёт оттуда заголовки и короткие выдержки со ссылкой на оригинал и обновляет раз в сутки.',
+                style: TextStyle(fontSize: 13, color: Theme.of(ctx).hintColor)),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: c,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(hintText: 'anwb.nl/…, example.com/feed', errorText: err, isDense: true),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () async {
+                  final u = TipsSources.normalize(c.text);
+                  if (u.isEmpty) {
+                    set(() => err = 'Нужен адрес сайта');
+                    return;
+                  }
+                  set(() => err = null);
+                  c.clear();
+                  await ts.add(u);
+                  set(() {});
+                  await _refresh(only: u);
+                  set(() {});
+                },
+                child: const Text('Добавить'),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            if (_refreshing) const LinearProgressIndicator(),
+            for (final u in ts.sources)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(u, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    ts.errors[u] ?? 'советов: ${ts.tips.where((t) => t.source == u).length}',
+                    style: TextStyle(color: ts.errors.containsKey(u) ? Theme.of(ctx).colorScheme.error : null)),
+                trailing: IconButton(
+                  tooltip: 'Убрать',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () async {
+                    await ts.remove(u);
+                    set(() {});
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ),
+            if (ts.sources.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _refreshing
+                      ? null
+                      : () async {
+                          await _refresh();
+                          set(() {});
+                        },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Обновить сейчас'),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
     if (mounted) setState(() {});
   }
 
@@ -171,12 +276,13 @@ class _TipsPageState extends State<TipsPage> {
     Icons.ac_unit,
     Icons.public,
     Icons.auto_awesome_outlined,
+    Icons.rss_feed,
   ];
 
   @override
   Widget build(BuildContext context) {
     final list = [
-      for (final t in [..._user, ...kTips])
+      for (final t in [..._user, ..._webTips, ...kTips])
         if (_cat == 0 || t.cat == _cat) t
     ];
     final daily = kTips[_daily];
@@ -230,18 +336,23 @@ class _TipsPageState extends State<TipsPage> {
           ]),
         ),
         const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+        Row(children: [
+          TextButton.icon(
+            onPressed: _sources,
+            icon: const Icon(Icons.rss_feed),
+            label: Text(_refreshing ? 'Обновляю…' : 'Источники (сайты)'),
+          ),
+          const Spacer(),
+          TextButton.icon(
             onPressed: _add,
             icon: const Icon(Icons.add),
-            label: const Text('Добавить свой совет с источником'),
+            label: const Text('Свой совет'),
           ),
-        ),
+        ]),
         for (final t in list)
           Card(
             child: ListTile(
-              leading: Icon(_icons[t.cat.clamp(0, 5)]),
+              leading: Icon(_icons[t.cat.clamp(0, 6)]),
               title: Text(t.title,
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               trailing: t.mine
@@ -268,7 +379,7 @@ class _TipsPageState extends State<TipsPage> {
                               size: 15, color: cs.primary),
                           const SizedBox(width: 4),
                           Flexible(
-                            child: Text('Источник: ${t.src}',
+                            child: Text('Источник: ${t.web ? Uri.tryParse(t.src)?.host ?? t.src : t.src}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 12, color: cs.primary)),
