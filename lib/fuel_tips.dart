@@ -159,6 +159,44 @@ class _TipsPageState extends State<TipsPage> {
             ]),
             const SizedBox(height: 8),
             if (_refreshing) const LinearProgressIndicator(),
+            if (kSuggestedSources.any((e) => !ts.sources.contains(e.$1))) ...[
+              const SizedBox(height: 4),
+              Row(children: [
+                const Expanded(child: Text('Рекомендуемые', style: TextStyle(fontWeight: FontWeight.w600))),
+                TextButton(
+                  onPressed: _refreshing
+                      ? null
+                      : () async {
+                          for (final e in kSuggestedSources) {
+                            await ts.add(e.$1);
+                          }
+                          set(() {});
+                          await _refresh();
+                          set(() {});
+                        },
+                  child: const Text('Добавить все'),
+                ),
+              ]),
+              for (final e in kSuggestedSources)
+                if (!ts.sources.contains(e.$1))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(e.$2),
+                    subtitle: Text(e.$3),
+                    trailing: IconButton(
+                      tooltip: 'Добавить',
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () async {
+                        await ts.add(e.$1);
+                        set(() {});
+                        await _refresh(only: e.$1);
+                        set(() {});
+                      },
+                    ),
+                  ),
+              const Divider(),
+            ],
             for (final u in ts.sources)
               ListTile(
                 contentPadding: EdgeInsets.zero,

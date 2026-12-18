@@ -18,6 +18,15 @@ class WebTip {
       WebTip('${j['t'] ?? ''}', '${j['x'] ?? ''}', '${j['l'] ?? ''}', '${j['u'] ?? ''}');
 }
 
+/// Проверенные ленты (на 18.12.2026 отдавали рабочий RSS/Atom).
+const kSuggestedSources = <(String, String, String)>[
+  ('https://www.securite-routiere.gouv.fr/rss.xml', 'Sécurité Routière (FR)', 'официально, советы по безопасности, выходит редко'),
+  ('https://www.gov.uk/government/organisations/driver-and-vehicle-standards-agency.atom', 'DVSA (UK)', 'официально, правила и проверки авто, на английском'),
+  ('https://www.autoblog.nl/feed', 'Autoblog (NL)', 'новости авто на нидерландском, каждый день'),
+  ('https://www.kolesa.ru/rss', 'КОЛЕСА.ру', 'новости и тест-драйвы на русском'),
+  ('https://www.5koleso.ru/rss/', '5 колесо', 'новости и обзоры на русском'),
+];
+
 class TipsSources {
   TipsSources(this.sp);
   final SharedPreferences sp;
