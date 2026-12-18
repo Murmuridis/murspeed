@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'fuel_pages.dart';
@@ -23,11 +24,15 @@ class _FuelHomeState extends State<FuelHome> {
   int _tab = 2; // 0 лучшая, 1 рядом, 2 карта, 3 настройки; по умолчанию — карта
   bool _loaded = false;
   String? _shownNotice;
+  Timer? _clock;
 
   @override
   void initState() {
     super.initState();
     widget.st.addListener(_onState);
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && widget.st.themeMode == 'auto') setState(() {});
+    });
     _maybeLoad();
   }
 
@@ -39,6 +44,7 @@ class _FuelHomeState extends State<FuelHome> {
 
   @override
   void dispose() {
+    _clock?.cancel();
     widget.st.removeListener(_onState);
     super.dispose();
   }
@@ -50,7 +56,10 @@ class _FuelHomeState extends State<FuelHome> {
     }
   }
 
+  bool? _lastNight;
+
   void _onState() {
+    if (mounted && _lastNight != widget.st.night) setState(() {});
     final n = widget.st.notice;
     if (n != null && n != _shownNotice && mounted && widget.active) {
       _shownNotice = n;
@@ -68,19 +77,31 @@ class _FuelHomeState extends State<FuelHome> {
   @override
   Widget build(BuildContext context) {
     final st = widget.st;
+    final night = st.night;
+    _lastNight = night;
+    final accent = night ? const Color(0xFF22D3EE) : const Color(0xFF1F9D55);
+    final barBg = night ? const Color(0xFF0B1014) : Colors.white;
+    final barFg = night ? Colors.white : const Color(0xFF1C2A22);
+    final base = night ? Brightness.dark : Brightness.light;
     final theme = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: base,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: kFuelGreen,
-        brightness: Brightness.dark,
+        seedColor: accent,
+        brightness: base,
+        primary: accent,
         secondary: kFuelAmber,
       ),
-      scaffoldBackgroundColor: const Color(0xFF0E1412),
-      cardTheme: const CardThemeData(
-        elevation: 0.5,
-        shape: RoundedRectangleBorder(
+      scaffoldBackgroundColor: night ? const Color(0xFF0B1014) : const Color(0xFFEEF3EF),
+      cardTheme: CardThemeData(
+        elevation: night ? 0.5 : 0,
+        color: night ? const Color(0xFF131B21) : Colors.white,
+        shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(14))),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: barBg,
+        indicatorColor: accent.withAlpha(40),
       ),
     );
     return Theme(
@@ -89,8 +110,8 @@ class _FuelHomeState extends State<FuelHome> {
         listenable: st,
         builder: (context, _) => Scaffold(
           appBar: AppBar(
-            backgroundColor: kFuelGreen,
-            foregroundColor: Colors.white,
+            backgroundColor: barBg,
+            foregroundColor: barFg,
             toolbarHeight: 48,
             titleSpacing: 12,
             title: const Text('Бензин E10',
@@ -99,15 +120,15 @@ class _FuelHomeState extends State<FuelHome> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ActionChip(
-                  backgroundColor: Colors.white.withAlpha(30),
+                  backgroundColor: barFg.withAlpha(25),
                   side: BorderSide.none,
-                  labelStyle: const TextStyle(color: Colors.white),
+                  labelStyle: TextStyle(color: barFg),
                   avatar: Icon(
                       st.center?.gps == true
                           ? Icons.my_location
                           : Icons.place_outlined,
                       size: 18,
-                      color: Colors.white),
+                      color: barFg),
                   label: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 150),
                     child: Text(st.center?.name ?? 'Определяю…',

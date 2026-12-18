@@ -167,9 +167,9 @@ class _QuizPageState extends State<QuizPage> {
             SignView(k, size: 64),
         ]),
         const SizedBox(height: 14),
-        const Text(
+        Text(
             'Знаки нарисованы упрощённо. Тест учебный: за точными правилами обращайтесь к официальным источникам.',
-            style: TextStyle(fontSize: 12, color: Colors.white54)),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
       ],
     );
   }
@@ -214,7 +214,7 @@ class _QuizPageState extends State<QuizPage> {
               child: Text(_opts[k],
                   style: TextStyle(
                       color: answered && _opts[k] != q.a.first && k != _picked
-                          ? Colors.white54
+                          ? Theme.of(context).hintColor
                           : cs.onSurface)),
             ),
           ),

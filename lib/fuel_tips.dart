@@ -148,7 +148,7 @@ class _TipsPageState extends State<TipsPage> {
           padding: EdgeInsets.all(8),
           child: Text(
               'Правила и лимиты меняются — перед поездкой сверяйтесь с дорожными знаками и официальными сайтами.',
-              style: TextStyle(fontSize: 12, color: Colors.white54)),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         ),
       ],
     );

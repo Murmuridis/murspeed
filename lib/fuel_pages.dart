@@ -30,12 +30,15 @@ String priceLabel(FuelState st, Station s, [int Function(double?)? fn]) {
 
 String bandWord(int t) => const ['норма', 'средне', 'дорого'][t.clamp(0, 2)];
 
-Color tierColor(BuildContext context, int t) => switch (t) {
-      0 => kFuelGood,
-      1 => kFuelMid,
-      2 => kFuelBad,
-      _ => Theme.of(context).hintColor,
-    };
+Color tierColor(BuildContext context, int t) {
+  final night = Theme.of(context).brightness == Brightness.dark;
+  return switch (t) {
+    0 => night ? const Color(0xFF2FD37A) : const Color(0xFF1F9D55),
+    1 => night ? const Color(0xFFE7B53B) : const Color(0xFFC98A00),
+    2 => night ? const Color(0xFFEF5B5B) : const Color(0xFFD64545),
+    _ => Theme.of(context).hintColor,
+  };
+}
 
 // ---------------- общие элементы ----------------
 
@@ -940,6 +943,7 @@ class _MapPageState extends State<MapPage> {
           TileLayer(
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             userAgentPackageName: 'com.murmuridis.murfuel',
+            tileBuilder: dark ? darkModeTileBuilder : null,
           ),
           CircleLayer(circles: [
             CircleMarker(
@@ -1056,9 +1060,9 @@ class _MapPageState extends State<MapPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                legend('норма', kFuelGood, 0),
-                legend('средне', kFuelMid, 1),
-                legend('дорого', kFuelBad, 2),
+                legend('норма', tierColor(context, 0), 0),
+                legend('средне', tierColor(context, 1), 1),
+                legend('дорого', tierColor(context, 2), 2),
               ],
             ),
           ),
@@ -1132,6 +1136,22 @@ class MorePage extends StatelessWidget {
                   DropdownMenuItem(value: 'other', child: Text('Другой')),
                 ],
                 onChanged: (v) => st.setNav(v ?? 'ask'),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Оформление'),
+              subtitle: const Text('Авто: день с 7:00 до 19:00, ночью тёмное'),
+              trailing: SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: const [
+                  ButtonSegment(value: 'auto', label: Text('Авто')),
+                  ButtonSegment(value: 'day', icon: Icon(Icons.light_mode, size: 16)),
+                  ButtonSegment(value: 'night', icon: Icon(Icons.dark_mode, size: 16)),
+                ],
+                selected: {st.themeMode},
+                onSelectionChanged: (v) => st.setThemeMode(v.first),
               ),
             ),
             SwitchListTile(
@@ -1262,14 +1282,14 @@ void _showParking(BuildContext context, Parking p) {
         ]),
         const SizedBox(height: 10),
         Text(info),
-        if (p.charge != null) _pRow(Icons.payments_outlined, 'Тариф: ${p.charge}'),
-        if (p.hours != null) _pRow(Icons.schedule, p.hours!),
-        if (p.maxstay != null) _pRow(Icons.timer_outlined, 'Максимум: ${p.maxstay}'),
-        if (p.operator != null) _pRow(Icons.business, p.operator!),
-        if (p.phone != null) _pRow(Icons.phone_outlined, p.phone!),
+        if (p.charge != null) _pRow(ctx, Icons.payments_outlined, 'Тариф: ${p.charge}'),
+        if (p.hours != null) _pRow(ctx, Icons.schedule, p.hours!),
+        if (p.maxstay != null) _pRow(ctx, Icons.timer_outlined, 'Максимум: ${p.maxstay}'),
+        if (p.operator != null) _pRow(ctx, Icons.business, p.operator!),
+        if (p.phone != null) _pRow(ctx, Icons.phone_outlined, p.phone!),
         const SizedBox(height: 4),
-        const Text('Данные OpenStreetMap: условия и тарифы проверяйте на месте.',
-            style: TextStyle(fontSize: 12, color: Colors.white54)),
+        Text('Данные OpenStreetMap: условия и тарифы проверяйте на месте.',
+            style: TextStyle(fontSize: 12, color: Theme.of(ctx).hintColor)),
         const SizedBox(height: 14),
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -1316,10 +1336,10 @@ void _showParking(BuildContext context, Parking p) {
 }
 
 
-Widget _pRow(IconData i, String t) => Padding(
+Widget _pRow(BuildContext ctx, IconData i, String t) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(i, size: 18, color: Colors.white60),
+        Icon(i, size: 18, color: Theme.of(ctx).hintColor),
         const SizedBox(width: 8),
         Expanded(child: Text(t)),
       ]),

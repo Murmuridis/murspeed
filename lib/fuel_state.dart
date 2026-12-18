@@ -36,6 +36,7 @@ class FuelState extends ChangeNotifier {
     sortByDist = prefs.getBool('fuel_sortDist') ?? false;
     nav = prefs.getString('fuel_nav') ?? 'ask';
     showBest = prefs.getBool('fuel_showBest') ?? false;
+    themeMode = prefs.getString('fuel_theme') ?? 'auto';
     showParking = prefs.getBool('fuel_parking') ?? false;
     final p = prefs.getString('fuel_place');
     if (p != null) {
@@ -54,6 +55,20 @@ class FuelState extends ChangeNotifier {
   late bool sortByDist;
   late String nav; // ask | waze | google
   late bool showParking; // слой парковок на карте
+  String themeMode = 'auto'; // auto | day | night
+  bool get night {
+    if (themeMode == 'day') return false;
+    if (themeMode == 'night') return true;
+    final h = DateTime.now().hour;
+    return h < 7 || h >= 19;
+  }
+
+  void setThemeMode(String v) {
+    themeMode = v;
+    prefs.setString('fuel_theme', v);
+    notifyListeners();
+  }
+
   late bool showBest; // вкладка «Лучшая цена» (по умолчанию скрыта)
   Place? fixedPlace; // null — GPS
 
