@@ -147,7 +147,7 @@ class _MinimalCompassPainter extends CustomPainter {
           ctr + dir * (r * 0.97),
           ctr + dir * (r * (major ? 0.84 : 0.90)),
           Paint()
-            ..color = major ? Colors.white : Colors.white30
+            ..color = major ? Colors.white : const Color(0xFFB8C8FF).withValues(alpha: 0.55)
             ..strokeWidth = math.max(2, r * (major ? 0.035 : 0.025))
             ..strokeCap = StrokeCap.round);
     }
@@ -506,6 +506,71 @@ class TilesDesign extends StatelessWidget {
 // 7 · Радар: крупный радар с дугами и сектором по ходу, как в антирадарах.
 // ---------------------------------------------------------------------------
 
+
+// ---------------------------------------------------------------------------
+// Стеклянный альбомный вид «Радара»: карточки со светящейся каймой на сумеречном фоне.
+// ---------------------------------------------------------------------------
+
+Widget glassCard(Widget child,
+        {EdgeInsets pad = const EdgeInsets.all(14), double radius = 34, Color glow = const Color(0xFF6C7BFF)}) =>
+    Container(
+      padding: pad,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF8FA6FF).withValues(alpha: 0.20),
+            const Color(0xFF1B2A6B).withValues(alpha: 0.38),
+            const Color(0xFF8A4DFF).withValues(alpha: 0.18),
+          ],
+        ),
+        border: Border.all(color: const Color(0xFF9CB4FF).withValues(alpha: 0.55), width: 1.4),
+        boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.28), blurRadius: 18, spreadRadius: 0.5)],
+      ),
+      child: child,
+    );
+
+class _SpeedArcPainter extends CustomPainter {
+  _SpeedArcPainter(this.frac, this.over);
+  final double frac;
+  final bool over;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final r = math.min(s.width, s.height) / 2 - 10;
+    if (r <= 20) return;
+    final rect = Rect.fromCircle(center: s.center(Offset.zero), radius: r);
+    const start = 130 * math.pi / 180, sweep = 280 * math.pi / 180;
+    final w = math.max(6.0, r * 0.07);
+    c.drawArc(rect, start, sweep, false,
+        Paint()..color = Colors.white12..style = PaintingStyle.stroke..strokeWidth = w..strokeCap = StrokeCap.round);
+    final f = frac.clamp(0.03, 1.0);
+    final cols = over
+        ? [const Color(0xFFFF8A80), const Color(0xFFFF1744)]
+        : [const Color(0xFF38D9FF), const Color(0xFF8A7CFF)];
+    c.drawArc(
+        rect,
+        start,
+        sweep * f,
+        false,
+        Paint()
+          ..shader = SweepGradient(
+            startAngle: start,
+            endAngle: start + sweep,
+            colors: cols,
+            transform: const GradientRotation(0),
+          ).createShader(rect)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_SpeedArcPainter o) => o.frac != frac || o.over != over;
+}
+
 class RadarBlip {
   const RadarBlip(this.rel, this.dist, this.color, this.target);
   final double rel; // угол относительно курса, градусы
@@ -528,12 +593,13 @@ class RadarStats {
 }
 
 class _RadarPainter extends CustomPainter {
-  _RadarPainter(this.blips, this.range, this.heading, this.col, {this.bottomPad = 34});
+  _RadarPainter(this.blips, this.range, this.heading, this.col, {this.bottomPad = 34, this.glass = false});
   final List<RadarBlip> blips;
   final double range;
   final double? heading;
   final Color col;
   final double bottomPad;
+  final bool glass;
 
   void _label(Canvas c, String t, Offset at, double size, Color color) {
     final tp = TextPainter(
@@ -560,6 +626,30 @@ class _RadarPainter extends CustomPainter {
       ..color = Colors.white24
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
+    if (glass) {
+      // купол и светящийся горизонт
+      final dome = Rect.fromCircle(center: ctr, radius: big);
+      c.drawArc(
+          dome,
+          math.pi,
+          math.pi,
+          true,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              const Color(0xFF3A6BFF).withValues(alpha: 0.05),
+              const Color(0xFF3A6BFF).withValues(alpha: 0.22),
+            ], stops: const [0.6, 1.0]).createShader(dome));
+      c.drawArc(dome, math.pi, math.pi, false,
+          Paint()..color = const Color(0xFF6C9CFF).withValues(alpha: 0.6)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+      final glow = Rect.fromCenter(center: Offset(cx, cy + 4), width: big * 1.7, height: big * 0.34);
+      c.drawOval(
+          glow,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              const Color(0xFF38D9FF).withValues(alpha: 0.55),
+              Colors.transparent,
+            ]).createShader(glow));
+    }
     // сектор по ходу движения
     final cone = Path()
       ..moveTo(cx, cy)
@@ -567,7 +657,7 @@ class _RadarPainter extends CustomPainter {
       ..arcTo(Rect.fromCircle(center: ctr, radius: big), -math.pi / 2 - 14 * math.pi / 180,
           28 * math.pi / 180, false)
       ..close();
-    c.drawPath(cone, Paint()..color = col.withValues(alpha: 0.10));
+    c.drawPath(cone, Paint()..color = col.withValues(alpha: glass ? 0.45 : 0.10));
     // дальности
     for (var i = 1; i <= 3; i++) {
       final rr = big * i / 3;
@@ -704,6 +794,92 @@ class RadarDesign extends StatelessWidget {
         },
       );
 
+  Widget _speedGlass() => glassCard(
+        LayoutBuilder(builder: (context, b) {
+          final sz = math.min(b.maxWidth, b.maxHeight);
+          final maxV = d.unit == 'mph' ? 112.0 : 180.0;
+          return Stack(alignment: Alignment.center, children: [
+            Positioned.fill(
+                child: CustomPaint(painter: _SpeedArcPainter(d.speed / maxV, d.over))),
+            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${d.speed.round()}',
+                    style: TextStyle(
+                        color: d.over ? const Color(0xFFFF5252) : Colors.white,
+                        fontSize: sz * 0.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1)),
+              ),
+              Text(d.unit, style: TextStyle(color: Colors.white, fontSize: sz * 0.1, fontWeight: FontWeight.w500)),
+              SizedBox(height: sz * 0.03),
+              limitSign(d.limit, sz * 0.2),
+            ]),
+          ]);
+        }),
+      );
+
+  Widget _compassGlass() => glassCard(
+        Column(children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, b) {
+              final sz = math.min(b.maxWidth, b.maxHeight);
+              return Center(
+                child: SizedBox(
+                    width: sz,
+                    height: sz,
+                    child: CustomPaint(painter: _MinimalCompassPainter(d.heading ?? 0))),
+              );
+            }),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white24),
+            ),
+            child: FittedBox(
+              child: Text(headingText(d.heading),
+                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ]),
+        pad: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      );
+
+  Widget _glassStat(IconData icon, String label, String value) => Expanded(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: Colors.white70, size: 40),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: const TextStyle(color: Colors.white70, fontSize: 18)),
+              Text(value, style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w500, height: 1.1)),
+            ]),
+          ]),
+        ),
+      );
+
+  Widget _bottomGlass() {
+    final div = Container(width: 1.2, margin: const EdgeInsets.symmetric(vertical: 6), color: Colors.white24);
+    return glassCard(
+      Row(children: [
+        _glassStat(Icons.speed, 'Средняя скорость', stats.avg),
+        div,
+        _glassStat(Icons.route, 'Путь', stats.path),
+        div,
+        _glassStat(Icons.timer_outlined, 'Время', stats.time),
+        div,
+        SizedBox(width: 150, child: _camera()),
+      ]),
+      pad: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      radius: 40,
+    );
+  }
+
   Widget _compassBig() => _minimalCompassBody(d, 28);
 
   Widget _statBig(String label, String value) => Flexible(
@@ -717,13 +893,13 @@ class RadarDesign extends StatelessWidget {
         ),
       );
 
-  Widget _radar({bool wide = false, bool showHeading = true}) => LayoutBuilder(
+  Widget _radar({bool wide = false, bool showHeading = true, bool glass = false}) => LayoutBuilder(
         builder: (context, b) => Stack(children: [
           Positioned.fill(
             child: CustomPaint(
                 painter: _RadarPainter(blips, range, d.heading,
                     d.over ? const Color(0xFFFF5252) : _ok,
-                    bottomPad: wide ? 16 : 34)),
+                    bottomPad: wide ? 16 : 34, glass: glass)),
           ),
           // в альбомном режиме курс — в углу, чтобы радар был на всю высоту
           if (showHeading)
@@ -748,26 +924,15 @@ class RadarDesign extends StatelessWidget {
       return Column(children: [
         Expanded(
           child: Row(children: [
-            Expanded(child: _speedBig()),
-            const SizedBox(width: 8),
-            Expanded(child: _radar(wide: true, showHeading: false)),
-            const SizedBox(width: 8),
-            Expanded(child: _compassBig()),
+            Expanded(flex: 10, child: _speedGlass()),
+            const SizedBox(width: 12),
+            Expanded(flex: 12, child: _radar(wide: true, showHeading: false, glass: true)),
+            const SizedBox(width: 12),
+            Expanded(flex: 10, child: _compassGlass()),
           ]),
         ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 66,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            _statBig('Средняя скорость', stats.avg),
-            const SizedBox(width: 28),
-            _statBig('Путь', stats.path),
-            const SizedBox(width: 28),
-            _statBig('Время', stats.time),
-            const SizedBox(width: 28),
-            SizedBox(width: 150, child: Padding(padding: const EdgeInsets.all(4), child: _camera())),
-          ]),
-        ),
+        const SizedBox(height: 10),
+        SizedBox(height: 92, child: _bottomGlass()),
       ]);
     }
     return Column(children: [

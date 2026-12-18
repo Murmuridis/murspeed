@@ -233,6 +233,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final landscape =
                 MediaQuery.of(context).orientation == Orientation.landscape;
             final layout = widget.settings.layout;
+            final glass = layout == 6 && landscape;
             final body = switch (layout) {
               1 => _horizon(c, landscape),
               2 => _cockpit(c, landscape),
@@ -247,13 +248,25 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               onDoubleTap: () =>
                   widget.settings.put('layout', (layout + 1) % kLayoutNames.length),
               child: Container(
-                color: c.overMajor && layout != 1 && !widget.settings.garlandNow
-                    ? const Color(0xFF3A0A0A)
-                    : Colors.black,
+                decoration: glass
+                    ? BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: c.overMajor
+                              ? const [Color(0xFF2A0A12), Color(0xFF4A1020)]
+                              : const [Color(0xFF0B1030), Color(0xFF241A5C), Color(0xFF6B2F7A), Color(0xFF0F1A44)],
+                          stops: c.overMajor ? null : const [0.0, 0.45, 0.62, 1.0],
+                        ),
+                      )
+                    : BoxDecoration(
+                        color: c.overMajor && layout != 1 && !widget.settings.garlandNow
+                            ? const Color(0xFF3A0A0A)
+                            : Colors.black),
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    _statusRow(c),
+                    _statusRow(c, glass: glass),
                     if (widget.settings.garlandNow)
                       GarlandView(alarm: c.overLimit)
                     else
@@ -431,7 +444,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     ]);
   }
 
-  Widget _statusRow(DriveController c) {
+  Widget _statusRow(DriveController c, {bool glass = false}) {
     Widget chip(String t, {Color? color, VoidCallback? onTap}) => Padding(
           padding: const EdgeInsets.only(right: 10),
           child: GestureDetector(
@@ -445,6 +458,61 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     final camText = loading
         ? 'Камеры: обновляю…'
         : 'Камеры: ${st.all.length}${st.anyError ? ' ⚠' : ''}';
+    Widget pill(Widget w) => glass
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              color: const Color(0xFF1B2A6B).withValues(alpha: 0.45),
+              border: Border.all(color: const Color(0xFF9CB4FF).withValues(alpha: 0.5)),
+            ),
+            child: w)
+        : w;
+    if (glass) {
+      final gpsOk = c.gpsStatus.toLowerCase().contains('ок');
+      return Row(children: [
+        pill(Row(mainAxisSize: MainAxisSize.min, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset('assets/icon/ic_launcher_xxhdpi.png',
+                width: 34, height: 34, filterQuality: FilterQuality.medium),
+          ),
+          const SizedBox(width: 12),
+          Icon(Icons.circle, size: 12, color: gpsOk ? const Color(0xFF39FF7A) : Colors.orangeAccent),
+          const SizedBox(width: 8),
+          Text(c.gpsStatus.replaceFirst('ок', 'OK'),
+              style: const TextStyle(fontSize: 17, color: Colors.white)),
+          Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 14), color: Colors.white24),
+          GestureDetector(
+            onTap: _openSources,
+            child: Text(camText,
+                style: TextStyle(fontSize: 17, color: st.anyError ? Colors.orangeAccent : Colors.white)),
+          ),
+          if (widget.upd.available) ...[
+            const SizedBox(width: 12),
+            GestureDetector(
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => UpdatePage(upd: widget.upd))),
+              child: const Text('⬆', style: TextStyle(fontSize: 17, color: Colors.lightGreenAccent)),
+            ),
+          ],
+        ])),
+        const Spacer(),
+        pill(Row(mainAxisSize: MainAxisSize.min, children: [
+          const BatteryChip(),
+          if (widget.onFuel != null)
+            IconButton(
+              tooltip: 'Бензин',
+              onPressed: widget.onFuel,
+              icon: const Icon(Icons.local_gas_station, color: Colors.white),
+            ),
+          IconButton(
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings, color: Colors.white),
+          ),
+        ])),
+      ]);
+    }
     return Row(
       children: [
         Padding(
