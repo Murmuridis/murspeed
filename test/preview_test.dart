@@ -30,6 +30,7 @@ void main() {
       '$dir/Roboto-Medium.ttf',
       '$dir/Roboto-Bold.ttf',
     ]);
+    await _font('Playfair', ['assets/fonts/PlayfairDisplay-Italic.ttf']);
     await _font('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
 
     tester.view.physicalSize = const Size(2340, 1080);
@@ -78,7 +79,13 @@ void main() {
           body: RepaintBoundary(key: key, child: w),
         ),
       ));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.runAsync(() async {
+        final ctx = tester.element(find.byType(Scaffold));
+        for (final a in ['assets/xv/scene.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+          await precacheImage(AssetImage(a), ctx);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
       await tester.pump();
       final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
       final bytes = await tester.runAsync(() async {
@@ -108,10 +115,12 @@ void main() {
     await shot('minimal_cam', screen(3, data(cam: true, speed: 62, limit: 50)));
     await shot('wire', screen(4, data(speed: 90)));
     await shot('wire_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
-    await shot('xmas', screen(5, data(speed: 90, cam: true)));
-    XvSettings.previewMenu = 3;
-    await shot('xmas_menu', screen(5, data(speed: 62, limit: 50)));
-    XvSettings.previewMenu = null;
+    XvSettings.demo = true;
+    tester.view.physicalSize = const Size(1672, 941); // формат эталона 16:9
+    await shot('xmas_ref', screen(5, data(speed: 90)));
+    tester.view.physicalSize = const Size(2340, 1080);
+    await shot('xmas', screen(5, data(speed: 90)));
+    XvSettings.demo = false;
     tester.view.physicalSize = const Size(1080, 2340);
     await shot('xmas_p', screen(5, data(speed: 90)));
     await shot('wire_p', screen(4, data(speed: 90)));

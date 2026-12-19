@@ -8,6 +8,7 @@ import '../designs.dart';
 import '../radar_family.dart';
 import '../wv/radar_overlay.dart';
 import 'xv_hud.dart';
+import 'xv_ref.dart';
 import '../wv/trip_panel.dart';
 import 'xv_scene.dart';
 import 'xv_sleigh.dart';
@@ -18,6 +19,7 @@ class XvSettings {
   static bool snow = true, deer = true, lights = true, reduced = false;
   static bool _loaded = false;
   static int? previewMenu; // только для тестовых снимков
+  static bool demo = false; // эталонные демо-данные (снимки в CI)
   static Future<void> load() async {
     if (_loaded) return;
     try {
@@ -180,25 +182,33 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       color: widget.alarm ? const Color(0xFF1A0000) : XvTheme.shadow,
       child: LayoutBuilder(builder: (context, b) {
         if (b.maxHeight > b.maxWidth) return _portrait(b);
-        final panelH = (b.maxHeight * 0.17).clamp(60.0, 108.0);
-        return Stack(children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 46,
-            bottom: 0,
-            child: LayoutBuilder(builder: (context, bb) => ValueListenableBuilder<int>(
-                valueListenable: _frame,
-                builder: (context, _, __) => Stack(children: [
-                      Positioned.fill(child: _scene(bb.maxWidth, bb.maxHeight)),
-                      Positioned.fill(child: _speedView()),
-                      Positioned(left: bb.maxWidth * 0.886 - bb.maxHeight * 0.18, top: bb.maxHeight * 0.04, width: bb.maxHeight * 0.36, height: bb.maxHeight * 0.44, child: XvCompass(heading: _heading)),
-                    ]))),
-          ),
-          Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status, camIcon: true)),
-          Positioned(left: 14, top: 54, child: _menuPanel()),
-          Positioned(left: 14, right: 14, bottom: 8, height: panelH, child: _panel(grid: false)),
-        ]);
+        return ValueListenableBuilder<int>(
+          valueListenable: _frame,
+          builder: (context, _, __) {
+            Widget? details;
+            if (_menu == 0 || _menu == 1) {
+              details = const Padding(padding: EdgeInsets.all(12), child: Text('Данные не загружены', style: TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13)));
+            } else if (_menu == 2) {
+              details = _christmasOptions();
+            } else if (_menu == 3) {
+              details = _cameraList();
+            }
+            return XvRef(
+              d: widget.d,
+              blips: _lost ? const <RadarBlip>[] : widget.blips,
+              stats: widget.stats,
+              status: widget.status,
+              speed: XvSettings.demo ? widget.d.speed : _speed,
+              heading: _heading,
+              clockMode: _clockMode,
+              onTimeTap: () => setState(() => _clockMode = !_clockMode),
+              menu: _menu,
+              onMenu: (i) => setState(() => _menu = i),
+              demo: XvSettings.demo,
+              menuDetails: details,
+            );
+          },
+        );
       }),
     );
   }
