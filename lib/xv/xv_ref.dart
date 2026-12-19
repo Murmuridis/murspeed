@@ -79,10 +79,10 @@ class XvRef extends StatelessWidget {
         Positioned(left: lx(32), top: y(2), width: 86 * k, height: 80 * k, child: Image.asset('assets/xv/snowflake.png', fit: BoxFit.contain)),
         at(lx(132.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
         atC(lx(177), 38, 22, 22, DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: gpsCol, boxShadow: [BoxShadow(color: gpsCol.withValues(alpha: 0.6), blurRadius: 6 * k)]))),
-        txtL(lx(202), 38, gpsLabel, ts(32)),
+        txtL(lx(203), 38, gpsLabel, ts(30)),
         at(lx(347.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
-        atC(lx(398), 38, 40, 40, FittedBox(child: Icon(Icons.storage_rounded, color: white))),
-        txtL(lx(431), 38, status.camText, ts(32), w: 330),
+        atC(lx(398), 38, 34, 38, CustomPaint(painter: _DbPainter())),
+        txtL(lx(432), 38, status.camText, ts(30), w: 330),
         Positioned(left: cx(735), top: y(4), width: 227 * k, height: 66 * k, child: Image.asset('assets/xv/sleigh.png', fit: BoxFit.contain)),
         Positioned(left: rx(1336), top: y(20), width: 75 * k, height: 37 * k, child: _XvBattery(demo: demo, k: k)),
         atC(rx(1548), 38, 46, 46, GestureDetector(onTap: status.onFuel, child: FittedBox(child: Icon(Icons.local_gas_station_outlined, color: white)))),
@@ -96,7 +96,7 @@ class XvRef extends StatelessWidget {
           Positioned(left: 36 * k, top: 22 * k, width: 62 * k, height: 58 * k,
               child: ShaderMask(
                   shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [goldLight, gold]).createShader(r),
-                  child: FittedBox(child: Icon(Icons.turn_right_rounded, color: white)))),
+                  child: const CustomPaint(painter: _TurnArrowPainter()))),
           Positioned(left: 115 * k, top: 30 * k, child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Text(stats.path.replaceAll(' км', ''), style: ts(45)),
             Text(' км', style: ts(36)),
@@ -109,22 +109,20 @@ class XvRef extends StatelessWidget {
       );
 
       // ---------- левая вертикальная панель ----------
-      Widget item(int i, double cy, IconData ic, String label, {bool goldIcon = true, bool two = false}) {
+      Widget item(int i, double iy, double ly, double sz, Widget icon, String label) {
         final on = menu == i;
         return Positioned(
-          left: 0, right: 0, top: (cy - 284 - 50) * k, height: (two ? 112 : 100) * k,
+          left: 0, right: 0, top: (iy - 284 - sz / 2) * k, height: (ly - iy + sz / 2 + 34) * k,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onMenu(on ? -1 : i),
-            child: Column(children: [
-              SizedBox(
-                  height: 50 * k,
+            child: Stack(children: [
+              Positioned(left: 0, right: 0, top: 0, height: sz * k,
                   child: ShaderMask(
-                      shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                          colors: goldIcon ? const [goldLight, gold] : const [white, goldLight]).createShader(r),
-                      child: Icon(ic, size: 44 * k, color: white))),
-              SizedBox(height: 8 * k),
-              Text(label, textAlign: TextAlign.center, style: ts(21, color: on ? goldLight : white).copyWith(height: 1.05)),
+                      shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF0C8), Color(0xFFE8A93C)]).createShader(r),
+                      child: Center(child: SizedBox(width: sz * k, height: sz * k, child: icon)))),
+              Positioned(left: 0, right: 0, top: (ly - iy + sz / 2 - (label.contains('\n') ? 22 : 12)) * k,
+                  child: Text(label, textAlign: TextAlign.center, style: ts(23, color: on ? goldLight : white).copyWith(height: 0.9))),
             ]),
           ),
         );
@@ -134,13 +132,13 @@ class XvRef extends StatelessWidget {
       final side = Positioned(
         left: lx(22), top: y(284), width: 140 * k, height: 416 * k,
         child: _Glass(k: k, radius: 22, child: Stack(children: [
-          item(0, 327, Icons.share_location, 'Маршрут', goldIcon: false),
-          div(394),
-          item(1, 425, Icons.castle, 'Города\nи сёла', two: true),
+          item(0, 322, 362, 50, const CustomPaint(painter: _RoutePinsPainter()), 'Маршрут'),
+          div(382),
+          item(1, 415, 465, 48, const FittedBox(child: Icon(Icons.castle, color: Colors.white)), 'Города\nи сёла'),
           div(494),
-          item(2, 533, Icons.park, 'Рождество'),
+          item(2, 531, 570, 54, const CustomPaint(painter: _TreePainter()), 'Рождество'),
           div(596),
-          item(3, 632, Icons.photo_camera, 'Камеры'),
+          item(3, 630, 680, 46, const FittedBox(child: Icon(Icons.photo_camera, color: Colors.white)), 'Камеры'),
         ])),
       );
 
@@ -149,7 +147,7 @@ class XvRef extends StatelessWidget {
       final speedW = <Widget>[
         Positioned(left: 0, top: 0, right: 0, bottom: 0, child: IgnorePointer(child: CustomPaint(painter: _ArcPainter(k: k, cx: cx(836.6), cy: y(391), over: d.over)))),
         Positioned(
-          left: cx(836) - 300 * k, top: y(166) - 120 * k, width: 600 * k, height: 240 * k,
+          left: cx(836) - 300 * k, top: y(138) - 120 * k, width: 600 * k, height: 240 * k,
           child: Center(
             child: Stack(children: [
               Text('${speed.round()}', style: _speedStyle(k, foreground: Paint()..color = gold.withValues(alpha: 0.75)..maskFilter = MaskFilter.blur(BlurStyle.normal, 9 * k))),
@@ -195,15 +193,15 @@ class XvRef extends StatelessWidget {
       final prot = status.protection;
       final pCol = prot == 0 ? green : (prot == 1 ? camYellow : camRed);
       final pTxt = prot == 0 ? 'Защита\nактивна' : (prot == 1 ? 'Защита\nограничена' : 'Защита\nне работает');
-      Widget block(double iconX, double iconSize, IconData ic, double textX, String label, String value, {VoidCallback? onTap}) => Positioned(
+      Widget block(double iconX, double iconSize, Widget ic, double textX, String label, String value, {VoidCallback? onTap}) => Positioned(
             left: (iconX - 40 - iconSize / 2) * k, top: 0, width: (textX - iconX + iconSize / 2 + 230) * k, bottom: 0,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
               child: Stack(children: [
-                Positioned(left: 0, top: (80 - 13 - iconSize / 2) * k, width: iconSize * k, height: iconSize * k, child: FittedBox(child: Icon(ic, color: white))),
+                Positioned(left: 0, top: (80 - 13 - iconSize / 2) * k, width: iconSize * k, height: iconSize * k, child: ic),
                 Positioned(left: (textX - iconX + iconSize / 2) * k, top: (50 - 13 - 12) * k, child: Text(label, style: ts(25))),
-                Positioned(left: (textX - iconX + iconSize / 2) * k, top: (90 - 13 - 22) * k, child: Text(value, style: ts(50))),
+                Positioned(left: (textX - iconX + iconSize / 2) * k, top: (90 - 13 - 22) * k, child: Text(value, style: ts(47))),
               ]),
             ),
           );
@@ -211,11 +209,11 @@ class XvRef extends StatelessWidget {
       final bottom = Positioned(
         left: lx(40), right: W - rx(1640), top: y(783), height: 132 * k,
         child: _Glass(k: k, radius: 62, frost: true, child: Stack(children: [
-          block(160, 92, Icons.speed_rounded, 233, 'Средняя скорость', stats.avg),
+          block(160, 88, const CustomPaint(painter: _GaugePainter()), 233, 'Средняя скорость', stats.avg),
           Positioned(left: (490 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
-          block(597, 74, Icons.route_outlined, 665, 'Путь', stats.path),
+          block(597, 72, const CustomPaint(painter: _PathPainter()), 665, 'Путь', stats.path),
           Positioned(left: (878 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
-          block(973, 76, clockMode ? Icons.schedule : Icons.timer_outlined, 1037, clockMode ? 'Сейчас' : 'Время', timeVal, onTap: onTimeTap),
+          block(973, 72, FittedBox(child: Icon(clockMode ? Icons.schedule : Icons.timer_outlined, color: white)), 1037, clockMode ? 'Сейчас' : 'Время', timeVal, onTap: onTimeTap),
           Positioned(left: (1232 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
           Positioned(left: (1340 - 40 - 42) * k, top: (845 - 783 - 44) * k, width: 84 * k, height: 88 * k,
               child: CustomPaint(painter: _ShieldPainter(pCol, prot == 0))),
@@ -297,7 +295,7 @@ class _FrostEdge extends CustomPainter {
     final rnd = math.Random(7);
     final p = Paint()..strokeWidth = 1.0 * k..color = Colors.white.withValues(alpha: 0.55);
     final metric = (Path()..addRRect(rr)).computeMetrics().first;
-    final n = heavy ? 900 : 260;
+    final n = heavy ? 1600 : 260;
     for (var i = 0; i < n; i++) {
       final t = metric.getTangentForOffset(rnd.nextDouble() * metric.length)!;
       final pos = t.position;
@@ -311,6 +309,20 @@ class _FrostEdge extends CustomPainter {
       final a = pos + nrm * (rnd.nextDouble() * 2 - 1) * 3 * k;
       c.drawLine(a, a + dir * len, p);
       c.drawLine(a, a - dir * len * 0.5, p);
+    }
+    if (heavy) {
+      // золотые блики по центру верхней и нижней кромки, белое свечение у торцов
+      for (final yy in [0.0, s.height]) {
+        final ctr = Offset(s.width / 2, yy);
+        c.drawOval(Rect.fromCenter(center: ctr, width: s.width * 0.35, height: 10 * k),
+            Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD48A).withValues(alpha: 0.95), const Color(0x00FFB34F)]).createShader(Rect.fromCenter(center: ctr, width: s.width * 0.35, height: 10 * k)));
+        c.drawLine(ctr - Offset(s.width * 0.12, 0), ctr + Offset(s.width * 0.12, 0), Paint()..strokeWidth = 1.5 * k..color = Colors.white.withValues(alpha: 0.9));
+      }
+      for (final xx in [0.0, s.width]) {
+        final ctr = Offset(xx, s.height / 2);
+        c.drawOval(Rect.fromCenter(center: ctr, width: 40 * k, height: s.height * 0.9),
+            Paint()..color = Colors.white.withValues(alpha: 0.18)..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * k));
+      }
     }
   }
 
@@ -331,8 +343,8 @@ class _ArcPainter extends CustomPainter {
       startAngle: 0, endAngle: 2 * math.pi,
       colors: over
           ? const [XvRef.camRed, XvRef.camRed, XvRef.camRed, XvRef.camRed]
-          : const [Color(0x001E6FD0), XvRef.arcBlue, Color(0xFFBFEFFF), Color(0xFFFFE6B5), XvRef.gold, Color(0x00F6B84A)],
-      stops: over ? const [0, 0.5, 0.8, 1] : const [196 / 360, 222 / 360, 262 / 360, 276 / 360, 318 / 360, 343 / 360],
+          : const [Color(0xFF2A86E8), XvRef.arcBlue, Color(0xFFBFEFFF), Color(0xFFFFE6B5), XvRef.gold, Color(0x00F6B84A)],
+      stops: over ? const [0, 0.5, 0.8, 1] : const [201 / 360, 222 / 360, 262 / 360, 276 / 360, 318 / 360, 343 / 360],
     ).createShader(rect);
     final glow = Paint()..style = PaintingStyle.stroke..strokeWidth = 14 * k..shader = shader..maskFilter = MaskFilter.blur(BlurStyle.normal, 9 * k);
     c.drawArc(rect, a0, a1 - a0, false, glow);
@@ -555,4 +567,147 @@ class _BattPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BattPainter o) => o.f != f || o.col != col;
+}
+
+
+// ---------- рисованные пиктограммы ----------
+
+class _DbPainter extends CustomPainter {
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()..color = Colors.white;
+    final h = s.height / 3.3;
+    for (var i = 0; i < 3; i++) {
+      final r = Rect.fromLTWH(0, i * h * 1.12, s.width, h);
+      c.drawRRect(RRect.fromRectAndRadius(r, Radius.elliptical(s.width / 2, h * 0.45)), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DbPainter o) => false;
+}
+
+class _TurnArrowPainter extends CustomPainter {
+  const _TurnArrowPainter();
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final p = Paint()..style = PaintingStyle.stroke..strokeWidth = w * 0.2..strokeCap = StrokeCap.butt..color = Colors.white;
+    c.drawPath(Path()..moveTo(w * 0.17, h)..lineTo(w * 0.17, h * 0.62)..quadraticBezierTo(w * 0.17, h * 0.36, w * 0.45, h * 0.36)..lineTo(w * 0.66, h * 0.36), p);
+    c.drawPath(Path()..moveTo(w * 0.6, h * 0.04)..lineTo(w, h * 0.36)..lineTo(w * 0.6, h * 0.68)..close(), Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_TurnArrowPainter o) => false;
+}
+
+class _RoutePinsPainter extends CustomPainter {
+  const _RoutePinsPainter();
+  void _pin(Canvas c, Offset tip, double hgt, Paint p) {
+    final r = hgt * 0.36;
+    final ctr = tip - Offset(0, hgt - r);
+    c.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..quadraticBezierTo(ctr.dx - r * 1.1, ctr.dy + r * 0.9, ctr.dx - r, ctr.dy)
+          ..arcToPoint(Offset(ctr.dx + r, ctr.dy), radius: Radius.circular(r))
+          ..quadraticBezierTo(ctr.dx + r * 1.1, ctr.dy + r * 0.9, tip.dx, tip.dy),
+        p);
+    c.drawCircle(ctr, r * 0.42, Paint()..blendMode = BlendMode.clear);
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    c.saveLayer(Offset.zero & s, Paint());
+    final p = Paint()..color = Colors.white;
+    _pin(c, Offset(w * 0.5, h * 0.62), h * 0.6, p);
+    _pin(c, Offset(w * 0.2, h * 0.98), h * 0.3, p);
+    final d = Paint()..style = PaintingStyle.stroke..strokeWidth = w * 0.06..strokeCap = StrokeCap.round..color = Colors.white;
+    c.drawPath(Path()..moveTo(w * 0.42, h * 0.82)..quadraticBezierTo(w * 0.55, h * 0.68, w * 0.66, h * 0.78)..quadraticBezierTo(w * 0.8, h * 0.9, w * 0.86, h * 0.72), d);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RoutePinsPainter o) => false;
+}
+
+class _TreePainter extends CustomPainter {
+  const _TreePainter();
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final p = Paint()..color = Colors.white;
+    // звезда
+    final st = Offset(w * 0.5, h * 0.07);
+    final star = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? h * 0.08 : h * 0.035;
+      final a = -math.pi / 2 + i * math.pi / 5;
+      final pt = st + Offset(math.cos(a), math.sin(a)) * r;
+      i == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
+    }
+    c.drawPath(star..close(), p);
+    for (final t in const [(0.16, 0.42, 0.22), (0.32, 0.64, 0.32), (0.5, 0.86, 0.44)]) {
+      c.drawPath(Path()..moveTo(w * 0.5, h * t.$1)..lineTo(w * (0.5 + t.$3), h * t.$2)..lineTo(w * (0.5 - t.$3), h * t.$2)..close(), p);
+    }
+    c.drawRect(Rect.fromLTWH(w * 0.42, h * 0.86, w * 0.16, h * 0.12), p);
+  }
+
+  @override
+  bool shouldRepaint(_TreePainter o) => false;
+}
+
+class _GaugePainter extends CustomPainter {
+  const _GaugePainter();
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width;
+    final ctr = Offset(w / 2, s.height * 0.58), r = w * 0.44;
+    final p = Paint()..style = PaintingStyle.stroke..strokeWidth = w * 0.065..strokeCap = StrokeCap.round..color = Colors.white;
+    c.drawArc(Rect.fromCircle(center: ctr, radius: r), math.pi * 0.8, math.pi * 1.4, false, p);
+    for (var i = 0; i < 5; i++) {
+      final a = math.pi * (1.0 + i * 0.25);
+      final d = Offset(math.cos(a), math.sin(a));
+      c.drawLine(ctr + d * r * 0.62, ctr + d * r * 0.78, p..strokeWidth = w * 0.045);
+    }
+    final a = -math.pi * 0.22;
+    c.drawLine(ctr, ctr + Offset(math.cos(a), math.sin(a)) * r * 0.62, p..strokeWidth = w * 0.06);
+    c.drawCircle(ctr, w * 0.06, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter o) => false;
+}
+
+class _PathPainter extends CustomPainter {
+  const _PathPainter();
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    c.saveLayer(Offset.zero & s, Paint());
+    final p = Paint()..color = Colors.white;
+    void pin(Offset tip, double hh) {
+      final r = hh * 0.36;
+      final ctr = tip - Offset(0, hh - r);
+      c.drawPath(
+          Path()
+            ..moveTo(tip.dx, tip.dy)
+            ..quadraticBezierTo(ctr.dx - r * 1.1, ctr.dy + r * 0.9, ctr.dx - r, ctr.dy)
+            ..arcToPoint(Offset(ctr.dx + r, ctr.dy), radius: Radius.circular(r))
+            ..quadraticBezierTo(ctr.dx + r * 1.1, ctr.dy + r * 0.9, tip.dx, tip.dy),
+          p);
+      c.drawCircle(ctr, r * 0.45, Paint()..blendMode = BlendMode.clear);
+    }
+
+    pin(Offset(w * 0.2, h * 0.95), h * 0.44);
+    pin(Offset(w * 0.78, h * 0.55), h * 0.52);
+    for (var i = 0; i < 4; i++) {
+      c.drawCircle(Offset(w * (0.33 + i * 0.09), h * (0.74 - i * 0.07)), w * 0.035, p);
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PathPainter o) => false;
 }
