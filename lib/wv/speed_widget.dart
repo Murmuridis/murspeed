@@ -40,18 +40,9 @@ class WvSpeedWidget extends StatelessWidget {
                     shadows: [Shadow(color: WvTheme.cyan.withValues(alpha: 0.35), blurRadius: 18)])),
           ),
         ),
-        Positioned(
-          top: h * 0.275,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: Text(unit == 'mph' ? 'mph' : 'км/ч',
-                style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: h * 0.05, fontWeight: FontWeight.w500, height: 1.0)),
-          ),
-        ),
         if (note != null)
           Positioned(
-            top: h * 0.325,
+            top: h * 0.29,
             left: 0,
             right: 0,
             child: Center(

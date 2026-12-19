@@ -6,20 +6,12 @@ import 'wv_theme.dart';
 
 /// Круглый компас: шкала поворачивается по курсу, синий указатель неподвижен.
 class WvCompass extends StatelessWidget {
-  const WvCompass({super.key, required this.heading, required this.known});
+  const WvCompass({super.key, required this.heading});
   final double heading;
-  final bool known;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, b) {
-      final sz = math.min(b.maxWidth, b.maxHeight);
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(width: sz * 0.78, height: sz * 0.78, child: CustomPaint(painter: _CompassPainter(heading))),
-        Text(known ? '${heading.round() % 360}°' : '—',
-            style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: sz * 0.17, fontWeight: FontWeight.w500, height: 1.25)),
-      ]);
-    });
+    return CustomPaint(painter: _CompassPainter(heading));
   }
 }
 

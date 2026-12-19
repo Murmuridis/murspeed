@@ -100,7 +100,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             bottom: 0,
             child: ValueListenableBuilder<int>(valueListenable: _frame, builder: (context, _, __) => _scene()),
           ),
-          Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status)),
+          Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status, camIcon: true)),
           Positioned(
             left: 14,
             right: 14,
@@ -132,7 +132,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
           noteCol = WvTheme.warn;
         }
         final cw = h * 0.34, ch = h * 0.24;
-        final cs = h * 0.42;
+        final cs = h * 0.36;
         final blips = lost ? const <RadarBlip>[] : widget.blips;
         return Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(child: CustomPaint(painter: WvRoadPainter(_phase))),
@@ -151,10 +151,10 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
               child: CustomPaint(painter: WvRadarPainter(layer: 1, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
           Positioned(
               left: w * 0.886 - cs / 2,
-              top: h * 0.01,
+              top: h * 0.04,
               width: cs,
               height: cs,
-              child: WvCompass(heading: _heading, known: widget.d.heading != null)),
+              child: WvCompass(heading: _heading)),
         ]);
       });
 }

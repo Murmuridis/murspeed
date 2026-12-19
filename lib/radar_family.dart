@@ -451,10 +451,12 @@ class _Glass extends StatelessWidget {
 }
 
 /// Верхняя строка статуса для других экранов этого семейства.
-Widget radarStatusBar(RadarStatus s) => _StatusBar(s: s, glass: false);
+Widget radarStatusBar(RadarStatus s, {bool camIcon = false}) =>
+    _StatusBar(s: s, glass: false, camIcon: camIcon);
 
 class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.s, required this.glass});
+  const _StatusBar({required this.s, required this.glass, this.camIcon = false});
+  final bool camIcon; // вместо числа камер — значок состояния базы
   final RadarStatus s;
   final bool glass;
 
@@ -472,6 +474,21 @@ class _StatusBar extends StatelessWidget {
           ),
           child: w)
       : w;
+
+  /// Значок базы камер: зелёная галочка — загружена, оранжевый — ошибка или пусто, стрелки — обновляется.
+  Widget _camState() {
+    final busy = s.camText.contains('обновл');
+    final bad = s.camError || s.camText.trim().endsWith(': 0');
+    final col = bad ? const Color(0xFFFFC400) : (busy ? Colors.white70 : _neon);
+    return Stack(clipBehavior: Clip.none, children: [
+      Icon(Icons.videocam_outlined, color: Colors.white, size: 26),
+      Positioned(
+        right: -6,
+        bottom: -4,
+        child: Icon(bad ? Icons.error : (busy ? Icons.sync : Icons.check_circle), color: col, size: 15),
+      ),
+    ]);
+  }
 
   Widget _sep() => Container(width: 1.2, height: 22, margin: const EdgeInsets.symmetric(horizontal: 12), color: Colors.white54);
 
@@ -509,7 +526,9 @@ class _StatusBar extends StatelessWidget {
             _sep(),
           GestureDetector(
             onTap: s.onSources,
-            child: Text(s.camText, style: txt.copyWith(color: s.camError ? Colors.orangeAccent : Colors.white)),
+            child: camIcon
+                ? _camState()
+                : Text(s.camText, style: txt.copyWith(color: s.camError ? Colors.orangeAccent : Colors.white)),
           ),
           if (s.update)
             GestureDetector(
