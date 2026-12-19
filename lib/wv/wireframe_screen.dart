@@ -131,8 +131,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
       Expanded(
         child: LayoutBuilder(builder: (context, bb) {
           final mw = bb.maxWidth, mh = bb.maxHeight;
-          final sceneH = math.min(mw, mh * 0.62); // дорога с радаром — почти квадрат
-          final speedH = mh - sceneH + sceneH * 0.28; // скорость заходит на небо сцены
+          final sceneH = mh * 0.74; // дорога с радаром
+          final speedH = mh * 0.55; // скорость заходит на небо сцены
           return ValueListenableBuilder<int>(
             valueListenable: _frame,
             builder: (context, _, __) => Stack(children: [
