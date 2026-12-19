@@ -82,7 +82,7 @@ class XvRef extends StatelessWidget {
         txtL(lx(203), 38, gpsLabel, ts(30)),
         at(lx(347.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
         atC(lx(398), 38, 34, 38, CustomPaint(painter: _DbPainter())),
-        txtL(lx(432), 38, status.camText, ts(30), w: 330),
+        txtL(lx(432), 38, status.camText, ts(28.5), w: 330),
         Positioned(left: cx(735), top: y(4), width: 227 * k, height: 66 * k, child: Image.asset('assets/xv/sleigh.png', fit: BoxFit.contain)),
         Positioned(left: rx(1336), top: y(20), width: 75 * k, height: 37 * k, child: _XvBattery(demo: demo, k: k)),
         atC(rx(1548), 38, 46, 46, GestureDetector(onTap: status.onFuel, child: FittedBox(child: Icon(Icons.local_gas_station_outlined, color: white)))),
@@ -122,7 +122,7 @@ class XvRef extends StatelessWidget {
                       shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF0C8), Color(0xFFE8A93C)]).createShader(r),
                       child: Center(child: SizedBox(width: sz * k, height: sz * k, child: icon)))),
               Positioned(left: 0, right: 0, top: (ly - iy + sz / 2 - (label.contains('\n') ? 22 : 12)) * k,
-                  child: Text(label, textAlign: TextAlign.center, style: ts(23, color: on ? goldLight : white).copyWith(height: 0.9))),
+                  child: Text(label, textAlign: TextAlign.center, style: ts(21, color: on ? goldLight : white).copyWith(height: 0.95))),
             ]),
           ),
         );
@@ -147,7 +147,7 @@ class XvRef extends StatelessWidget {
       final speedW = <Widget>[
         Positioned(left: 0, top: 0, right: 0, bottom: 0, child: IgnorePointer(child: CustomPaint(painter: _ArcPainter(k: k, cx: cx(836.6), cy: y(391), over: d.over)))),
         Positioned(
-          left: cx(836) - 300 * k, top: y(138) - 120 * k, width: 600 * k, height: 240 * k,
+          left: cx(836) - 300 * k, top: y(146) - 120 * k, width: 600 * k, height: 240 * k,
           child: Center(
             child: Stack(children: [
               Text('${speed.round()}', style: _speedStyle(k, foreground: Paint()..color = gold.withValues(alpha: 0.75)..maskFilter = MaskFilter.blur(BlurStyle.normal, 9 * k))),
@@ -238,7 +238,7 @@ class XvRef extends StatelessWidget {
 
   static TextStyle _speedStyle(double k, {Color? color, Paint? foreground}) => TextStyle(
         fontFamily: 'Playfair',
-        fontSize: 176 * k,
+        fontSize: 164 * k,
         fontStyle: FontStyle.italic,
         fontVariations: const [ui.FontVariation('wght', 620)],
         fontFeatures: const [ui.FontFeature.liningFigures()],
