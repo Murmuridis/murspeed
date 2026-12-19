@@ -155,7 +155,7 @@ class XvScenePainter extends CustomPainter {
   void _lamp(Canvas c, XvGeom g, int n, double z) {
     if (z < 1.0 || z > 90) return;
     final side = n.isEven ? -1.0 : 1.0;
-    final base = g.ground(side * 3.6, z), top = g.at(side * 3.6, 4.0, z);
+    final base = g.ground(side * 3.6, z), top = g.at(side * 3.6, 3.4, z);
     final w = math.max(0.6, g.u * 0.07 * 3.1 / z);
     c.drawLine(base, top, Paint()..strokeWidth = w..color = const Color(0xFF0B1220));
     final r = g.u * 0.5 * 3.1 / z;
@@ -185,8 +185,8 @@ class XvScenePainter extends CustomPainter {
   void _house(Canvas c, XvGeom g, int seed, double side, double z0, double z1, double zn) {
     final walls = const [Color(0xFF5B4336), Color(0xFF6E5646), Color(0xFF7C6650), Color(0xFF4E3B33), Color(0xFF5A4A40)];
     final wall = walls[xvHash(seed + 4) % walls.length];
-    final h = 5.2 + xvRnd(seed, 5) * 2.4, roof = 2.4 + xvRnd(seed, 6) * 1.4;
-    const xi = 4.4;
+    final h = 3.3 + xvRnd(seed, 5) * 1.3, roof = 1.5 + xvRnd(seed, 6) * 0.9;
+    const xi = 6.2;
     final zf = (z1 + z0) / 2;
     final wc = _mix(wall, zf);
     final dark = _mix(const Color(0xFF241812), zf);
@@ -199,8 +199,8 @@ class XvScenePainter extends CustomPainter {
       final gab = Path()..moveTo(d.dx, d.dy)..lineTo(apex.dx, apex.dy)..lineTo(cc.dx, cc.dy)..close();
       c.drawPath(gab, Paint()..color = _mix(const Color(0xFF3A2C26), z0));
       c.drawPath(gab, Paint()..style = PaintingStyle.stroke..strokeWidth = math.max(1.0, g.u * 0.1 * 3.1 / z0)..color = _mix(const Color(0xFFE8F1FB), z0));
-      _window(c, g, side * (xi + 1.0), side * (xi + 2.0), 2.2, 4.0, z0, z0, seed + 40, true);
-      _window(c, g, side * (xi + 2.4), side * (xi + 3.4), 2.2, 4.0, z0, z0, seed + 41, true);
+      _window(c, g, side * (xi + 0.8), side * (xi + 1.7), 1.2, 2.5, z0, z0, seed + 40, true);
+      _window(c, g, side * (xi + 2.4), side * (xi + 3.3), 1.2, 2.5, z0, z0, seed + 41, true);
     }
 
     // боковая стена вдоль улицы
@@ -220,8 +220,8 @@ class XvScenePainter extends CustomPainter {
         for (var k = 0; k < 2; k++) {
           final zz = z0 + 0.9 + k * 3.0;
           if (zz < 1.0) continue;
-          final y0 = r == 0 ? 1.0 : 3.2;
-          _window(c, g, side * xi, side * xi, y0, y0 + 1.5, zz, zz + 1.3, seed + r * 7 + k * 3, false);
+          final y0 = r == 0 ? 0.7 : 2.1;
+          _window(c, g, side * xi, side * xi, y0, y0 + 1.0, zz, zz + 1.3, seed + r * 7 + k * 3, false);
         }
       }
     }
@@ -265,10 +265,10 @@ class XvScenePainter extends CustomPainter {
 
   void _tree(Canvas c, XvGeom g, double side, double z, int seed) {
     if (z < 1.0 || z > 100) return;
-    final xw = side * 6.2;
+    final xw = side * 4.7;
     final base = g.ground(xw, z);
     final k = g.u * 3.1 / z;
-    final hgt = 9.0 * k;
+    final hgt = 6.0 * k;
     final col = _mix(const Color(0xFF0E3A2D), z);
     for (var i = 0; i < 4; i++) {
       final yb = base.dy - hgt * (0.12 + i * 0.2), w = hgt * (0.38 - i * 0.07);

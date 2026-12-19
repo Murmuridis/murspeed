@@ -15,7 +15,7 @@ class XvReindeerPainter extends CustomPainter {
     final g = XvGeom(s);
     final u = g.u;
     // (x, z, масштаб, фаза бега) — три оленя, средний дальше
-    final team = [(-1.55, 7.2, 1.0, 0.0), (1.55, 7.2, 1.0, math.pi), (0.0, 9.0, 0.82, math.pi / 2)];
+    final team = [(-1.1, 3.7, 1.0, 0.0), (1.1, 3.7, 1.0, math.pi), (0.0, 5.0, 0.82, math.pi / 2)];
     final gait = motion ? math.min(speed / 30.0, 3.0) : 0.0;
     for (final r in team.reversed) {
       _deer(c, g, r.$1, r.$2, r.$3, r.$4, gait);
@@ -26,11 +26,11 @@ class XvReindeerPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = u * 0.035
       ..color = const Color(0xFF7A1F25);
-    for (final e in [(hand1, -1.55), (hand2, 1.55)]) {
-      final to = g.at(e.$2 * 0.9, 1.9, 7.2);
+    for (final e in [(hand1, -1.1), (hand2, 1.1)]) {
+      final to = g.at(e.$2, 1.5, 3.7);
       c.drawPath(Path()..moveTo(e.$1.dx, e.$1.dy)..quadraticBezierTo((e.$1.dx + to.dx) / 2, e.$1.dy - u * 0.2, to.dx, to.dy), reinPaint);
     }
-    final mid = g.at(0, 1.9, 9.0);
+    final mid = g.at(0, 1.4, 5.0);
     for (final h in [hand1, hand2]) {
       c.drawPath(Path()..moveTo(h.dx, h.dy)..quadraticBezierTo((h.dx + mid.dx) / 2, h.dy - u * 0.5, mid.dx, mid.dy), reinPaint..strokeWidth = u * 0.025);
     }
