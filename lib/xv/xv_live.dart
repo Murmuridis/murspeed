@@ -63,7 +63,7 @@ class XvLivePainter extends CustomPainter {
       c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF061326));
       return;
     }
-    final sc = math.max(s.width / 1672, s.height / 941);
+    final sc = math.min(s.width / 1672, s.height / 941);
     c.save();
     c.translate((s.width - 1672 * sc) / 2, (s.height - 941 * sc) / 2);
     c.scale(sc);

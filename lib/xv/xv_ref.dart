@@ -62,9 +62,11 @@ class XvRef extends StatelessWidget {
       final W = b.maxWidth, H = b.maxHeight;
       final k = math.min(W / refW, H / refH);
       final oy = (H - refH * k) / 2;
-      double lx(double x) => x * k;
-      double rx(double x) => W - (refW - x) * k;
-      double cx(double x) => W / 2 + (x - refW / 2) * k;
+      // вся композиция внутри кадра 16:9 по центру; поля по бокам — размытое продолжение сцены
+      final fx = (W - refW * k) / 2;
+      double lx(double x) => fx + x * k;
+      double rx(double x) => fx + x * k;
+      double cx(double x) => fx + x * k;
       double y(double v) => oy + v * k;
       TextStyle ts(double size, {Color color = white, FontWeight w = FontWeight.w400}) =>
           TextStyle(fontFamily: 'Roboto', fontSize: size * k, color: color, fontWeight: w, height: 1.0);
@@ -261,7 +263,19 @@ class XvRef extends StatelessWidget {
       );
 
       return Stack(clipBehavior: Clip.hardEdge, children: [
-        Positioned.fill(child: scene),
+        if (fx > 1 || oy > 1)
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.clamp),
+                child: ColorFiltered(
+                  colorFilter: const ColorFilter.mode(Color(0x66000000), BlendMode.srcATop),
+                  child: Image.asset('assets/xv/bg.jpg', fit: BoxFit.fill),
+                ),
+              ),
+            ),
+          ),
+        Positioned(left: fx, top: oy, width: refW * k, height: refH * k, child: ClipRect(child: scene)),
         ...speedW,
         ...marks,
         compass,
