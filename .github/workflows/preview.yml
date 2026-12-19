@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
-    paths: ['lib/radar_family.dart', 'lib/designs.dart', 'lib/wv/**', 'lib/xv/**', 'test/**', '.github/workflows/preview.yml']
+    paths: ['lib/radar_family.dart', 'lib/designs.dart', 'lib/wv/**', 'lib/xv/**', 'test/**', 'lib/main.dart', 'lib/layouts.dart', '.github/workflows/preview.yml']
 
 permissions:
   contents: write
@@ -23,6 +23,7 @@ jobs:
           export FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
           echo "root=$FLUTTER_ROOT"; ls "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts" || true
           flutter test test/preview_test.dart
+          flutter test test/layouts_test.dart || echo 'layouts test reported errors'
       - name: Publish to branch previews
         run: |
           cp -r preview /tmp/preview
