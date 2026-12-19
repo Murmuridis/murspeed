@@ -208,7 +208,7 @@ class XvScenePainter extends CustomPainter {
     c.drawPath(Path()..moveTo(a.dx, a.dy)..lineTo(b.dx, b.dy)..lineTo(cc.dx, cc.dy)..lineTo(d.dx, d.dy)..close(), Paint()..color = wc);
     // фахверк
     final beam = Paint()..strokeWidth = math.max(0.6, g.u * 0.08 * 3.1 / zf)..color = dark;
-    for (final zz in [z0 + 0.2, z0 + len / 2, z1 - 0.2]) {
+    for (final zz in [z0 + 0.2, z0 + (z1 - z0) / 2, z1 - 0.2]) {
       if (zz < 1.0) continue;
       c.drawLine(g.at(side * xi, 0, zz), g.at(side * xi, h, zz), beam);
     }
