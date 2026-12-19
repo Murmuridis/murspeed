@@ -44,14 +44,14 @@ class XvSpeed extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: h * 0.285,
+          top: h * 0.245,
           left: 0,
           right: 0,
-          child: Center(child: Text(unit == 'mph' ? 'mph' : 'км/ч', style: TextStyle(color: XvTheme.snow, fontSize: h * 0.05, fontWeight: FontWeight.w500))),
+          child: Center(child: Text(unit == 'mph' ? 'mph' : 'км/ч', style: TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: h * 0.05, fontWeight: FontWeight.w500))),
         ),
         if (note != null)
           Positioned(
-            top: h * 0.35,
+            top: h * 0.31,
             left: 0,
             right: 0,
             child: Center(
@@ -140,7 +140,7 @@ class _CompassPainter extends CustomPainter {
   final double heading;
 
   void _txt(Canvas c, String t, Offset p, double size, {Color col = XvTheme.snow, FontWeight w = FontWeight.w600}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size, fontWeight: w)), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Roboto', color: col, fontSize: size, fontWeight: w)), textDirection: TextDirection.ltr)..layout();
     tp.paint(c, p - Offset(tp.width / 2, tp.height / 2));
   }
 

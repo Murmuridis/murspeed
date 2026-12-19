@@ -237,11 +237,11 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _menu = on ? -1 : i),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(ic, size: 26, color: on ? XvTheme.gold : XvTheme.ice),
+            Icon(ic, size: 22, color: on ? XvTheme.gold : XvTheme.ice),
             const SizedBox(height: 2),
-            Text(t, textAlign: TextAlign.center, style: TextStyle(color: on ? XvTheme.gold : XvTheme.snow, fontSize: 11, height: 1.1)),
+            Text(t, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Roboto', color: on ? XvTheme.gold : XvTheme.snow, fontSize: 10, height: 1.05)),
           ]),
         ),
       );
@@ -256,19 +256,19 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     final trip = widget.stats;
     final card = Container(
       width: 150,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
       decoration: frost(),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           const Icon(Icons.route, color: XvTheme.snow, size: 24),
           const SizedBox(width: 8),
-          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(trip.path, style: const TextStyle(color: XvTheme.snow, fontSize: 20, fontWeight: FontWeight.w600)))),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(trip.path, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 18, fontWeight: FontWeight.w600)))),
         ]),
         Divider(height: 10, color: XvTheme.ice.withValues(alpha: 0.3)),
         Row(children: [
           const Icon(Icons.timer_outlined, color: XvTheme.gold, size: 22),
           const SizedBox(width: 8),
-          Text(trip.trip ?? trip.time, style: const TextStyle(color: XvTheme.snow, fontSize: 20, fontWeight: FontWeight.w600)),
+          Text(trip.trip ?? trip.time, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 18, fontWeight: FontWeight.w600)),
         ]),
       ]),
     );
@@ -284,14 +284,14 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     );
     Widget? details;
     if (_menu == 0 || _menu == 1) {
-      details = const Padding(padding: EdgeInsets.all(12), child: Text('Данные не загружены', style: TextStyle(color: XvTheme.text2, fontSize: 13)));
+      details = const Padding(padding: EdgeInsets.all(12), child: Text('Данные не загружены', style: TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13)));
     } else if (_menu == 2) {
       details = _christmasOptions();
     } else if (_menu == 3) {
       details = _cameraList();
     }
     return Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Column(mainAxisSize: MainAxisSize.min, children: [card, const SizedBox(height: 8), column]),
+      Column(mainAxisSize: MainAxisSize.min, children: [card, const SizedBox(height: 6), column]),
       if (details != null) ...[const SizedBox(width: 8), Container(width: 190, decoration: frost(), child: details)],
     ]);
   }
@@ -300,7 +300,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
         height: 34,
         child: Row(children: [
           const SizedBox(width: 12),
-          Expanded(child: Text(t, style: const TextStyle(color: XvTheme.text2, fontSize: 13))),
+          Expanded(child: Text(t, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13))),
           Transform.scale(
               scale: 0.72,
               child: Switch(
@@ -323,7 +323,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
   Widget _cameraList() {
     final list = [...widget.blips]..sort((a, b) => a.dist.compareTo(b.dist));
     if (list.isEmpty || _lost) {
-      return const Padding(padding: EdgeInsets.fromLTRB(12, 4, 12, 10), child: Text('Рядом камер нет', style: TextStyle(color: XvTheme.text2, fontSize: 13)));
+      return const Padding(padding: EdgeInsets.fromLTRB(12, 4, 12, 10), child: Text('Рядом камер нет', style: TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13)));
     }
     String dir(double rel) {
       final a = ((rel % 360) + 360) % 360;
@@ -342,8 +342,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
             child: Row(children: [
               Icon(Icons.videocam, size: 15, color: e.target ? XvTheme.danger : XvTheme.warn),
               const SizedBox(width: 6),
-              Expanded(child: Text(dir(e.rel), style: const TextStyle(color: XvTheme.text2, fontSize: 13))),
-              Text(e.dist >= 1000 ? '${(e.dist / 1000).toStringAsFixed(1)} км' : '${e.dist.round()} м', style: const TextStyle(color: XvTheme.snow, fontSize: 13, fontWeight: FontWeight.w600)),
+              Expanded(child: Text(dir(e.rel), style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13))),
+              Text(e.dist >= 1000 ? '${(e.dist / 1000).toStringAsFixed(1)} км' : '${e.dist.round()} м', style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 13, fontWeight: FontWeight.w600)),
             ]),
           ),
       ]),
