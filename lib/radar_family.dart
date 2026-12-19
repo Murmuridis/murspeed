@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'designs.dart';
-import 'wireframe_vision.dart';
+import 'wv/wireframe_screen.dart';
 
 /// Три альбомных вида «Радара» по макетам: 0 — стекло, 1 — контур, 2 — неон.
 /// Размеры считаются от высоты блоков, поэтому пропорции держатся на любом экране.
@@ -22,7 +22,13 @@ class RadarStatus {
     this.onUpdate,
     this.onFuel,
     this.onSettings,
+    this.gpsLost = false,
+    this.protection = 0,
+    this.lastFix,
   });
+  final bool gpsLost; // сигнала нет
+  final int protection; // 0 активна, 1 ограничена, 2 не работает
+  final DateTime? lastFix; // время последней точки GPS
   final bool gpsOk;
   final String gpsText;
   final String camText;
@@ -492,7 +498,9 @@ class _StatusBar extends StatelessWidget {
         _pill(Row(mainAxisSize: MainAxisSize.min, children: [
           logo,
           if (glass) const SizedBox(width: 12) else _sep(),
-          Icon(Icons.circle, size: 11, color: s.gpsOk ? _neon : Colors.orangeAccent),
+          Icon(Icons.circle,
+              size: 11,
+              color: s.gpsOk ? _neon : (s.gpsLost ? const Color(0xFFFF3030) : const Color(0xFFFFC400))),
           const SizedBox(width: 8),
           Text(s.gpsText, style: txt),
           if (glass)

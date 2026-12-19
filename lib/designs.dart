@@ -587,7 +587,9 @@ class RadarStats {
     required this.path,
     required this.dangers,
     required this.time,
+    this.trip,
   });
+  final String? trip; // длительность поездки, если задана
   final String avg;
   final String path;
   final String dangers;

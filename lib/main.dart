@@ -196,6 +196,23 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
     ));
   }
 
+  /// Время поездки: ММ:СС, а после часа Ч:ММ:СС.
+  String _tripText(int sec) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final h = sec ~/ 3600, m = (sec % 3600) ~/ 60;
+    return h > 0 ? '$h:${two(m)}:${two(sec % 60)}' : '${two(m)}:${two(sec % 60)}';
+  }
+
+  /// Статус защиты отражает реальное состояние: нет GPS или пустая база — не работает,
+  /// слабый GPS или ошибка источника — ограничена.
+  int _protection(DriveController c, dynamic st) {
+    final lost = c.gpsStatus.contains('ошибка') ||
+        (c.lastFixAt != null && DateTime.now().difference(c.lastFixAt!).inSeconds > 6);
+    if (lost || st.all.isEmpty) return 2;
+    if (st.anyError || !c.gpsStatus.toLowerCase().contains('ок')) return 1;
+    return 0;
+  }
+
   void _openSources() {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SourcesPage(store: widget.store, settings: widget.settings),
@@ -266,6 +283,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                         '${(c.tripKm * k).toStringAsFixed(1)} ${widget.settings.mph ? 'ми' : 'км'}',
                     dangers: '${st.all.length}',
                     time: '${two(now.hour)}:${two(now.minute)}',
+                    trip: _tripText(c.tripElapsed),
                   ),
                   status: RadarStatus(
                     gpsOk: c.gpsStatus.toLowerCase().contains('ок'),
@@ -273,6 +291,11 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                     camText: camText,
                     camError: st.anyError,
                     update: widget.upd.available,
+                    gpsLost: c.gpsStatus.contains('ошибка') ||
+                        (c.lastFixAt != null &&
+                            now.difference(c.lastFixAt!).inSeconds > 6),
+                    lastFix: c.lastFixAt,
+                    protection: _protection(c, st),
                     battery: const BatteryChip(),
                     onSources: _openSources,
                     onUpdate: () => Navigator.of(context).push(

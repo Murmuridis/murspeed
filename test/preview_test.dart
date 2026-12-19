@@ -50,10 +50,10 @@ void main() {
           camFrac: 0.4,
         );
     final blips = [
-      const RadarBlip(70, 780, Color(0xFFFFC107), false),
-      const RadarBlip(75, 860, Color(0xFFFF5A4D), true),
+      const RadarBlip(-38, 1000, Color(0xFFFFC107), false),
+      const RadarBlip(34, 500, Color(0xFFFF5A4D), true),
     ];
-    const stats = RadarStats(avg: '4 км/ч', path: '0.0 км', dangers: '32105', time: '15:18');
+    const stats = RadarStats(avg: '84 км/ч', path: '12.4 км', dangers: '32105', time: '15:18', trip: '00:15');
     final status = RadarStatus(
       gpsOk: true,
       gpsText: 'GPS: OK',
@@ -105,7 +105,7 @@ void main() {
     await shot('neon', screen(2, data()));
     await shot('minimal', screen(3, data(speed: 0)));
     await shot('minimal_cam', screen(3, data(cam: true, speed: 62, limit: 50)));
-    await shot('wire', screen(4, data(speed: 90, limit: 90)));
+    await shot('wire', screen(4, data(speed: 90)));
     await shot('wire_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
     await shot('glass_cam', screen(0, data(cam: true, speed: 62, limit: 50)));
     await shot('neon_cam', screen(2, data(cam: true, speed: 62, limit: 50)));

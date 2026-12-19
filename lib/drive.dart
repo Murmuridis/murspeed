@@ -54,6 +54,9 @@ class DriveController extends ChangeNotifier {
   double _movingSec = 0;
   Position? _last;
   int get tripSeconds => _movingSec.round();
+  final Stopwatch _tripWatch = Stopwatch()..start(); // монотонный таймер поездки
+  int get tripElapsed => _tripWatch.elapsed.inSeconds;
+  DateTime? lastFixAt; // когда пришла последняя точка GPS
   double get tripAvg => _movingSec > 0 ? tripKm / (_movingSec / 3600) : 0;
 
   StreamSubscription<Position>? _sub;
@@ -108,6 +111,9 @@ class DriveController extends ChangeNotifier {
     tripKm = 0;
     tripMax = 0;
     _movingSec = 0;
+    _tripWatch
+      ..reset()
+      ..start();
     notifyListeners();
   }
 
@@ -174,6 +180,7 @@ class DriveController extends ChangeNotifier {
   }
 
   void _onPosition(Position p) {
+    lastFixAt = DateTime.now();
     final v = p.speed.isNaN || p.speed < 0 ? 0.0 : p.speed;
     speedKmh = v * 3.6 < 2 ? 0.0 : v * 3.6;
     if (speedKmh >= 8 && p.heading >= 0 && !p.heading.isNaN) {
