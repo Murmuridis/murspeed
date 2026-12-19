@@ -1,0 +1,321 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../designs.dart';
+import '../radar_family.dart';
+import '../wv/compass_widget.dart';
+import '../wv/radar_overlay.dart';
+import '../wv/speed_widget.dart';
+import '../wv/trip_panel.dart';
+import 'xv_scene.dart';
+import 'xv_sleigh.dart';
+import 'xv_theme.dart';
+
+/// Настройки режима: хранятся в SharedPreferences.
+class XvSettings {
+  static bool snow = true, deer = true, lights = true, reduced = false;
+  static bool _loaded = false;
+  static int? previewMenu; // только для тестовых снимков
+  static Future<void> load() async {
+    if (_loaded) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      snow = p.getBool('xv_snow') ?? true;
+      deer = p.getBool('xv_deer') ?? true;
+      lights = p.getBool('xv_lights') ?? true;
+      reduced = p.getBool('xv_reduced') ?? false;
+      _loaded = true;
+    } catch (_) {}
+  }
+
+  static Future<void> save() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool('xv_snow', snow);
+      await p.setBool('xv_deer', deer);
+      await p.setBool('xv_lights', lights);
+      await p.setBool('xv_reduced', reduced);
+    } catch (_) {}
+  }
+}
+
+/// Экран «Christmas Vision»: вид из саней. Только рисует; данные приходят из DriveController.
+/// Предупреждения о камерах рисуются поверх праздничных огней и всегда приоритетнее.
+class ChristmasVision extends StatefulWidget {
+  const ChristmasVision({
+    super.key,
+    required this.d,
+    required this.blips,
+    required this.range,
+    required this.stats,
+    required this.status,
+    required this.alarm,
+    this.animate = true,
+    this.openMenu,
+  });
+  final DesignData d;
+  final List<RadarBlip> blips;
+  final double range;
+  final RadarStats stats;
+  final RadarStatus status;
+  final bool alarm;
+  final bool animate;
+  final int? openMenu; // для превью: 0 — «Рождество», 1 — «Камеры»
+
+  @override
+  State<ChristmasVision> createState() => _XvState();
+}
+
+class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixin {
+  Ticker? _ticker;
+  final _frame = ValueNotifier<int>(0);
+  double _speed = 0, _heading = 0, _dist = 6, _t = 1.0, _time = 0.9;
+  Duration _last = Duration.zero;
+  int _menu = -1;
+  static bool _clockMode = false;
+
+  bool get _lost {
+    final s = widget.status;
+    if (s.gpsLost) return true;
+    final f = s.lastFix;
+    return f != null && DateTime.now().difference(f).inSeconds > 6;
+  }
+
+  bool get _motion => widget.animate && !XvSettings.reduced;
+
+  @override
+  void initState() {
+    super.initState();
+    _speed = widget.d.speed;
+    _heading = widget.d.heading ?? 0;
+    _menu = widget.openMenu ?? XvSettings.previewMenu ?? -1;
+    XvSettings.load().then((_) {
+      if (mounted) setState(() {});
+    });
+    if (widget.animate) _ticker = createTicker(_tick)..start();
+  }
+
+  void _tick(Duration el) {
+    final dt = (el - _last).inMicroseconds / 1e6;
+    if (dt < 0.033) return;
+    _last = el;
+    final s = math.min(dt, 0.1);
+    final target = _lost ? 0.0 : widget.d.speed;
+    _speed += (target - _speed) * (1 - math.exp(-s * 5));
+    if (_speed < 0.3 && target == 0) _speed = 0;
+    final hd = widget.d.heading;
+    if (hd != null) {
+      final diff = ((hd - _heading + 540) % 360) - 180;
+      _heading = (_heading + diff * (1 - math.exp(-s * 4)) + 360) % 360;
+    }
+    // улица едет со скоростью, но не быстрее комфортного предела для глаза
+    _dist += math.min(_speed, 120) / 3.6 * s * 0.5;
+    _t += s;
+    _time += s;
+    _frame.value++;
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _frame.dispose();
+    super.dispose();
+  }
+
+  Widget _panel({required bool grid}) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+            const Color(0xFF14284A).withValues(alpha: 0.9),
+            const Color(0xFF08142B).withValues(alpha: 0.94),
+          ]),
+          border: Border.all(color: XvTheme.ice.withValues(alpha: 0.55), width: 1.3),
+          boxShadow: [BoxShadow(color: XvTheme.ice.withValues(alpha: 0.25), blurRadius: 14)],
+        ),
+        child: WvTripPanel(
+          stats: widget.stats,
+          d: widget.d,
+          protection: widget.status.protection,
+          showClock: _clockMode,
+          grid: grid,
+          onTimeTap: () => setState(() => _clockMode = !_clockMode),
+        ),
+      );
+
+  Widget _speedView() {
+    final lost = _lost;
+    final st = widget.status;
+    String? note;
+    Color? noteCol;
+    if (lost) {
+      note = 'GPS Lost';
+      noteCol = XvTheme.danger;
+    } else if (!st.gpsOk) {
+      note = st.gpsText.contains('слаб') ? 'Слабый GPS' : 'Поиск GPS';
+      noteCol = XvTheme.warn;
+    }
+    return WvSpeedWidget(speed: _speed, unit: widget.d.unit, over: widget.d.over, limit: widget.d.limit, note: note, noteColor: noteCol);
+  }
+
+  /// Сама сцена 16:9 у нижнего края области: небо, деревня, олени, радар, борт саней.
+  Widget _scene(double w, double h) {
+    final blips = _lost ? const <RadarBlip>[] : widget.blips;
+    return Stack(clipBehavior: Clip.hardEdge, children: [
+      Positioned.fill(
+          child: CustomPaint(
+              painter: XvScenePainter(dist: _dist, t: _t, lights: XvSettings.lights, snow: XvSettings.snow ? (XvSettings.reduced ? 40 : 110) : 0, motion: _motion))),
+      if (XvSettings.deer)
+        Positioned.fill(child: CustomPaint(painter: XvReindeerPainter(t: _t, speed: _speed, lights: XvSettings.lights, motion: _motion))),
+      Positioned.fill(child: CustomPaint(painter: WvRadarPainter(layer: 0, range: widget.range, t: _time, blips: blips, pulse: _motion))),
+      Positioned.fill(child: CustomPaint(painter: WvRadarPainter(layer: 1, range: widget.range, t: _time, blips: blips, pulse: _motion))),
+      Positioned.fill(child: CustomPaint(painter: XvSleighPainter(t: _t, lights: XvSettings.lights, sway: 0))),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: widget.alarm ? const Color(0xFF1A0000) : XvTheme.shadow,
+      child: LayoutBuilder(builder: (context, b) {
+        if (b.maxHeight > b.maxWidth) return _portrait(b);
+        final panelH = (b.maxHeight * 0.17).clamp(60.0, 108.0);
+        return Stack(children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 46,
+            bottom: 0,
+            child: LayoutBuilder(builder: (context, bb) => ValueListenableBuilder<int>(
+                valueListenable: _frame,
+                builder: (context, _, __) => Stack(children: [
+                      Positioned.fill(child: _scene(bb.maxWidth, bb.maxHeight)),
+                      Positioned.fill(child: _speedView()),
+                      Positioned(left: bb.maxWidth * 0.886 - bb.maxHeight * 0.18, top: bb.maxHeight * 0.04, width: bb.maxHeight * 0.36, height: bb.maxHeight * 0.36, child: WvCompass(heading: _heading)),
+                    ]))),
+          ),
+          Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status, camIcon: true)),
+          Positioned(left: 14, top: 54, width: 190, child: _menuPanel()),
+          Positioned(left: 14, right: 14, bottom: 8, height: panelH, child: _panel(grid: false)),
+        ]);
+      }),
+    );
+  }
+
+  Widget _portrait(BoxConstraints b) {
+    final w = b.maxWidth, h = b.maxHeight;
+    final panelH = (h * 0.2).clamp(118.0, 170.0);
+    final cs = w * 0.21;
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 0), child: SizedBox(height: 40, child: radarStatusBar(widget.status, camIcon: true))),
+      Expanded(
+        child: LayoutBuilder(builder: (context, bb) {
+          final sh = math.min(bb.maxHeight, bb.maxWidth * 9 / 16 * 1.0);
+          return ValueListenableBuilder<int>(
+            valueListenable: _frame,
+            builder: (context, _, __) => Stack(children: [
+              Positioned.fill(child: Container(color: XvTheme.night)),
+              Positioned(left: 0, right: 0, bottom: 0, height: sh, child: _scene(bb.maxWidth, sh)),
+              Positioned(left: 0, right: 0, top: 0, height: bb.maxHeight * 0.62, child: _speedView()),
+              Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
+              Positioned(left: 8, top: bb.maxHeight * 0.62, width: 170, child: _menuPanel()),
+            ]),
+          );
+        }),
+      ),
+      Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 10), child: SizedBox(height: panelH, child: _panel(grid: true))),
+    ]);
+  }
+
+  // ---------- левая панель: Рождество / Камеры ----------
+
+  Widget _menuPanel() {
+    Widget item(int i, IconData ic, String t) {
+      final on = _menu == i;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _menu = on ? -1 : i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+          child: Row(children: [
+            Icon(ic, size: 18, color: on ? XvTheme.gold : XvTheme.ice),
+            const SizedBox(width: 8),
+            Expanded(child: Text(t, style: TextStyle(color: on ? XvTheme.gold : XvTheme.snow, fontSize: 14, fontWeight: FontWeight.w500))),
+            Icon(on ? Icons.expand_less : Icons.expand_more, size: 18, color: XvTheme.text2),
+          ]),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xFF0A1A33).withValues(alpha: 0.86),
+        border: Border.all(color: XvTheme.ice.withValues(alpha: 0.5), width: 1.2),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        item(0, Icons.celebration_outlined, 'Рождество'),
+        if (_menu == 0) _christmasOptions(),
+        Divider(height: 1, color: XvTheme.ice.withValues(alpha: 0.2)),
+        item(1, Icons.videocam_outlined, 'Камеры'),
+        if (_menu == 1) _cameraList(),
+      ]),
+    );
+  }
+
+  Widget _toggle(String t, bool v, void Function(bool) f) => SizedBox(
+        height: 34,
+        child: Row(children: [
+          const SizedBox(width: 12),
+          Expanded(child: Text(t, style: const TextStyle(color: XvTheme.text2, fontSize: 13))),
+          Transform.scale(
+              scale: 0.72,
+              child: Switch(
+                  value: v,
+                  activeColor: XvTheme.gold,
+                  onChanged: (x) {
+                    setState(() => f(x));
+                    XvSettings.save();
+                  })),
+        ]),
+      );
+
+  Widget _christmasOptions() => Column(children: [
+        _toggle('Снег', XvSettings.snow, (x) => XvSettings.snow = x),
+        _toggle('Олени', XvSettings.deer, (x) => XvSettings.deer = x),
+        _toggle('Огни и гирлянды', XvSettings.lights, (x) => XvSettings.lights = x),
+        _toggle('Меньше движения', XvSettings.reduced, (x) => XvSettings.reduced = x),
+      ]);
+
+  Widget _cameraList() {
+    final list = [...widget.blips]..sort((a, b) => a.dist.compareTo(b.dist));
+    if (list.isEmpty || _lost) {
+      return const Padding(padding: EdgeInsets.fromLTRB(12, 4, 12, 10), child: Text('Рядом камер нет', style: TextStyle(color: XvTheme.text2, fontSize: 13)));
+    }
+    String dir(double rel) {
+      final a = ((rel % 360) + 360) % 360;
+      if (a < 22.5 || a >= 337.5) return 'прямо';
+      if (a < 157.5) return 'справа';
+      if (a < 202.5) return 'сзади';
+      return 'слева';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+      child: Column(children: [
+        for (final e in list.take(5))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Icon(Icons.videocam, size: 15, color: e.target ? XvTheme.danger : XvTheme.warn),
+              const SizedBox(width: 6),
+              Expanded(child: Text(dir(e.rel), style: const TextStyle(color: XvTheme.text2, fontSize: 13))),
+              Text(e.dist >= 1000 ? '${(e.dist / 1000).toStringAsFixed(1)} км' : '${e.dist.round()} м', style: const TextStyle(color: XvTheme.snow, fontSize: 13, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+      ]),
+    );
+  }
+}

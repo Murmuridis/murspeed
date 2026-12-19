@@ -254,7 +254,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final radarFam = layout >= 6;
             const glass = false;
             const flat = false;
-            if ((landscape && radarFam) || layout == 10) {
+            if ((landscape && radarFam) || layout >= 10) {
               final st = widget.store;
               final camText = st.busy.isNotEmpty
                   ? 'Камеры: обновляю…'
@@ -315,7 +315,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
               3 => _feed(c, landscape),
               4 => GlassDesign(d: _designData(c), landscape: landscape),
               5 => TilesDesign(d: _designData(c), landscape: landscape),
-              6 || 7 || 8 || 9 || 10 => _radarDesign(c, landscape, layout > 9 ? 3 : layout - 6),
+              6 || 7 || 8 || 9 || 10 || 11 => _radarDesign(c, landscape, layout > 9 ? 3 : layout - 6),
               _ => _classic(c, landscape),
             };
             return GestureDetector(

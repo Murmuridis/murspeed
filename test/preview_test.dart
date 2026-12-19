@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:murspeed/xv/xv_screen.dart';
 import 'package:murspeed/designs.dart';
 import 'package:murspeed/radar_family.dart';
 
@@ -107,7 +108,12 @@ void main() {
     await shot('minimal_cam', screen(3, data(cam: true, speed: 62, limit: 50)));
     await shot('wire', screen(4, data(speed: 90)));
     await shot('wire_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
+    await shot('xmas', screen(5, data(speed: 90, cam: true)));
+    XvSettings.previewMenu = 1;
+    await shot('xmas_menu', screen(5, data(speed: 62, limit: 50)));
+    XvSettings.previewMenu = null;
     tester.view.physicalSize = const Size(1080, 2340);
+    await shot('xmas_p', screen(5, data(speed: 90)));
     await shot('wire_p', screen(4, data(speed: 90)));
     await shot('wire_p_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
     tester.view.physicalSize = const Size(2340, 1080);
