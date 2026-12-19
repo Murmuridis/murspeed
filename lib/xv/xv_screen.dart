@@ -220,7 +220,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               Positioned(left: 0, right: 0, bottom: 0, height: sh, child: _scene(bb.maxWidth, sh)),
               Positioned(left: 0, right: 0, top: 0, height: bb.maxHeight * 0.62, child: _speedView()),
               Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
-              Positioned(left: 8, top: bb.maxHeight * 0.62, width: 170, child: _menuPanel()),
+              Positioned(left: 8, top: math.max(bb.maxHeight * 0.4, bb.maxHeight - sh - 112), width: 170, child: _menuPanel()),
             ]),
           );
         }),
