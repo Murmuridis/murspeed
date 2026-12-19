@@ -26,6 +26,9 @@ class XvRef extends StatelessWidget {
     required this.onMenu,
     this.demo = false,
     this.menuDetails,
+    required this.scene,
+    this.selected,
+    this.onMarker,
   });
   final DesignData d;
   final List<RadarBlip> blips;
@@ -38,6 +41,9 @@ class XvRef extends StatelessWidget {
   final void Function(int) onMenu;
   final bool demo;
   final Widget? menuDetails;
+  final Widget scene;
+  final int? selected; // открытая карточка камеры
+  final void Function(int?)? onMarker;
 
   static const refW = 1672.0, refH = 941.0;
   static const white = Color(0xFFFFFFFF);
@@ -145,7 +151,7 @@ class XvRef extends StatelessWidget {
       // ---------- скорость ----------
       final unit = d.unit == 'mph' ? 'mph' : 'км/ч';
       final speedW = <Widget>[
-        Positioned(left: 0, top: 0, right: 0, bottom: 0, child: IgnorePointer(child: CustomPaint(painter: _ArcPainter(k: k, cx: cx(836.6), cy: y(391), over: d.over)))),
+        Positioned(left: 0, top: 0, right: 0, bottom: 0, child: IgnorePointer(child: CustomPaint(painter: _ArcPainter(k: k, cx: cx(836.6), cy: y(391), over: d.over, frac: (speed / (d.unit == 'mph' ? 112 : 180)).clamp(0.0, 1.0))))),
         Positioned(
           left: cx(836) - 300 * k, top: y(146) - 120 * k, width: 600 * k, height: 240 * k,
           child: Center(
@@ -168,18 +174,51 @@ class XvRef extends StatelessWidget {
       final marks = <Widget>[];
       final list = demo
           ? const [RadarBlip(-38, 1000, camYellow, false), RadarBlip(34, 500, camRed, true)]
-          : (status.gpsLost ? const <RadarBlip>[] : blips);
-      for (final bl in list) {
-        // этап 1: эталонные места для демо; для реальных — по пеленгу вдоль той же линии
-        double px, py = 387;
+          : ([...(status.gpsLost ? const <RadarBlip>[] : blips)]..retainWhere((b) => math.cos(b.rel * math.pi / 180) > 0)..sort((a, b) => a.dist.compareTo(b.dist)));
+      final placed = <double>[];
+      Widget? cardW;
+      for (var i = 0; i < list.length && i < 4; i++) {
+        final bl = list[i];
+        double px, py;
         if (demo) {
           px = bl.target ? 1068 : 705;
+          py = 387;
         } else {
-          px = 836 + (bl.rel.clamp(-45.0, 45.0)) * 6.0;
+          // точка схода улицы (836; 400): дальние камеры ближе к ней, ближние — ниже и в сторону
+          final f = (bl.dist / 1500).clamp(0.0, 1.0);
+          px = 836 + math.sin(bl.rel.clamp(-60.0, 60.0) * math.pi / 180) * (520 - 180 * f);
+          py = 430 - 60 * f;
+          for (final o in placed) {
+            if ((o - px).abs() < 130) px = o + (px >= o ? 130 : -130);
+          }
+          px = px.clamp(300.0, 1300.0);
         }
+        placed.add(px);
         final red = bl.target;
-        marks.add(Positioned(left: cx(px) - 70 * k, top: y(py) - 48 * k, width: 140 * k, height: 132 * k, child: _Marker(k: k, red: red, dist: bl.dist)));
+        marks.add(Positioned(
+            left: cx(px) - 70 * k, top: y(py) - 48 * k, width: 140 * k, height: 132 * k,
+            child: GestureDetector(onTap: onMarker == null ? null : () => onMarker!(selected == i ? null : i), child: _Marker(k: k, red: red, dist: bl.dist))));
+        if (selected == i) {
+          final a = ((bl.rel % 360) + 360) % 360;
+          final dir = a < 15 || a > 345 ? 'прямо по курсу' : (a < 180 ? 'справа по курсу' : 'слева по курсу');
+          cardW = Positioned(
+            left: cx(px) - 150 * k, top: y(py) + 90 * k, width: 300 * k,
+            child: GestureDetector(
+              onTap: () => onMarker?.call(null),
+              child: _Glass(k: k, radius: 18, child: Padding(
+                padding: EdgeInsets.all(16 * k),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(d.camLabel ?? 'Камера', style: ts(26, color: red ? camRed : camYellow, w: FontWeight.w600)),
+                  SizedBox(height: 8 * k),
+                  Text('${bl.dist.round()} м · $dir', style: ts(24)),
+                  if (d.camMax != null && i == 0) ...[SizedBox(height: 6 * k), Text('Ограничение ${d.camMax} км/ч', style: ts(22, color: const Color(0xFFA9B6C5)))],
+                ]),
+              )),
+            ),
+          );
+        }
       }
+      if (cardW != null) marks.add(cardW);
 
       // ---------- компас ----------
       final compass = Positioned(
@@ -222,7 +261,7 @@ class XvRef extends StatelessWidget {
       );
 
       return Stack(clipBehavior: Clip.hardEdge, children: [
-        Positioned.fill(child: Image.asset('assets/xv/scene.jpg', fit: BoxFit.cover, filterQuality: FilterQuality.medium)),
+        Positioned.fill(child: scene),
         ...speedW,
         ...marks,
         compass,
@@ -331,8 +370,8 @@ class _FrostEdge extends CustomPainter {
 }
 
 class _ArcPainter extends CustomPainter {
-  _ArcPainter({required this.k, required this.cx, required this.cy, required this.over});
-  final double k, cx, cy;
+  _ArcPainter({required this.k, required this.cx, required this.cy, required this.over, required this.frac});
+  final double k, cx, cy, frac;
   final bool over;
   @override
   void paint(Canvas c, Size s) {
@@ -350,8 +389,9 @@ class _ArcPainter extends CustomPainter {
     c.drawArc(rect, a0, a1 - a0, false, glow);
     c.drawArc(rect, a0, a1 - a0, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 5 * k..strokeCap = StrokeCap.round..shader = shader);
     c.drawArc(rect, a0, a1 - a0, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6 * k..color = Colors.white.withValues(alpha: 0.55));
-    // звёздочка на вершине
-    final top = Offset(cx, cy - r);
+    // звёздочка — текущая скорость на шкале дуги
+    final aa = a0 + (a1 - a0) * frac;
+    final top = Offset(cx + math.cos(aa) * r, cy + math.sin(aa) * r);
     c.drawCircle(top, 10 * k, Paint()..color = Colors.white.withValues(alpha: 0.6)..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 * k));
     final st = Paint()..color = Colors.white..strokeWidth = 1.6 * k;
     c.drawLine(top - Offset(0, 9 * k), top + Offset(0, 9 * k), st);
@@ -359,7 +399,7 @@ class _ArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ArcPainter o) => o.k != k || o.cx != cx || o.cy != cy || o.over != over;
+  bool shouldRepaint(_ArcPainter o) => o.k != k || o.cx != cx || o.cy != cy || o.over != over || o.frac != frac;
 }
 
 class _Marker extends StatelessWidget {
@@ -438,10 +478,15 @@ class _CompassPainter extends CustomPainter {
       tp.paint(c, ctr + dir * (r * 0.66) - Offset(tp.width / 2, tp.height / 2));
       _flake(c, ctr + dir * r, 13 * k);
     }
-    // золотая стрелка с гранью
+    // золотая стрелка с гранью — показывает курс
+    c.save();
+    c.translate(ctr.dx, ctr.dy);
+    c.rotate(heading * math.pi / 180);
+    c.translate(-ctr.dx, -ctr.dy);
     final tip = ctr + Offset(0, -43 * k), bl = ctr + Offset(-29 * k, 31 * k), br = ctr + Offset(29 * k, 31 * k), notch = ctr + Offset(0, 18 * k);
     c.drawPath(Path()..moveTo(tip.dx, tip.dy)..lineTo(bl.dx, bl.dy)..lineTo(notch.dx, notch.dy)..close(), Paint()..color = const Color(0xFFFFD98A));
     c.drawPath(Path()..moveTo(tip.dx, tip.dy)..lineTo(br.dx, br.dy)..lineTo(notch.dx, notch.dy)..close(), Paint()..color = const Color(0xFFD99A2E));
+    c.restore();
   }
 
   void _flake(Canvas c, Offset p, double r) {

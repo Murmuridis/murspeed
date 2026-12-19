@@ -81,7 +81,7 @@ void main() {
       ));
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(Scaffold));
-        for (final a in ['assets/xv/scene.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+        for (final a in ['assets/xv/bg.jpg', 'assets/xv/deer.png', 'assets/xv/near.png', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
           await precacheImage(AssetImage(a), ctx);
         }
         await Future<void>.delayed(const Duration(milliseconds: 400));
