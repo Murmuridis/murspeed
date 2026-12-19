@@ -44,6 +44,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   double _speed = 0, _heading = 0, _phase = 0.35, _time = 0.9;
   Duration _last = Duration.zero;
   bool _lostNow = false;
+  static bool _clockMode = false; // время: false — поездки, true — текущее (по нажатию)
 
   bool get _lost {
     final s = widget.status;
@@ -86,11 +87,21 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     super.dispose();
   }
 
+  Widget _panel({required bool grid}) => WvTripPanel(
+        stats: widget.stats,
+        d: widget.d,
+        protection: widget.status.protection,
+        showClock: _clockMode,
+        grid: grid,
+        onTimeTap: () => setState(() => _clockMode = !_clockMode),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Container(
       color: widget.alarm ? const Color(0xFF1A0000) : WvTheme.bg,
       child: LayoutBuilder(builder: (context, b) {
+        if (b.maxHeight > b.maxWidth) return _portrait(b);
         final panelH = (b.maxHeight * 0.17).clamp(60.0, 108.0);
         return Stack(children: [
           Positioned(
@@ -101,60 +112,83 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             child: ValueListenableBuilder<int>(valueListenable: _frame, builder: (context, _, __) => _scene()),
           ),
           Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status, camIcon: true)),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 8,
-            height: panelH,
-            child: WvTripPanel(
-              stats: widget.stats,
-              trip: widget.stats.trip ?? widget.stats.time,
-              d: widget.d,
-              protection: widget.status.protection,
-            ),
-          ),
+          Positioned(left: 14, right: 14, bottom: 8, height: panelH, child: _panel(grid: false)),
         ]);
       }),
     );
   }
 
+  /// Портрет: сверху скорость с компасом, в середине дорога с радаром, внизу панель 2×2.
+  Widget _portrait(BoxConstraints b) {
+    final w = b.maxWidth, h = b.maxHeight;
+    final sh = math.min(w * 0.8, h * 0.34);
+    final panelH = (h * 0.2).clamp(118.0, 170.0);
+    final cs = w * 0.21;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+        child: SizedBox(height: 40, child: radarStatusBar(widget.status, camIcon: true)),
+      ),
+      SizedBox(
+        height: sh,
+        child: ValueListenableBuilder<int>(
+          valueListenable: _frame,
+          builder: (context, _, __) => Stack(children: [
+            Positioned.fill(child: _speed()),
+            Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
+          ]),
+        ),
+      ),
+      Expanded(
+        child: ValueListenableBuilder<int>(
+          valueListenable: _frame,
+          builder: (context, _, __) => LayoutBuilder(builder: (context, bb) => _roadStack(bb.maxWidth, bb.maxHeight)),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+        child: SizedBox(height: panelH, child: _panel(grid: true)),
+      ),
+    ]);
+  }
+
+  Widget _speed() {
+    final lost = _lost;
+    final st = widget.status;
+    String? note;
+    Color? noteCol;
+    if (lost) {
+      note = 'GPS Lost';
+      noteCol = WvTheme.danger;
+    } else if (!st.gpsOk) {
+      note = st.gpsText.contains('слаб') ? 'Слабый GPS' : 'Поиск GPS';
+      noteCol = WvTheme.warn;
+    }
+    return WvSpeedWidget(
+        speed: _speed, unit: widget.d.unit, over: widget.d.over, limit: widget.d.limit, note: note, noteColor: noteCol);
+  }
+
+  /// Дорога, радар, машина и маркеры; [middle] вставляется между дугами и машиной.
+  Widget _roadStack(double w, double h, {Widget? middle}) {
+    final blips = _lost ? const <RadarBlip>[] : widget.blips;
+    final cw = h * 0.34, ch = h * 0.24;
+    return Stack(clipBehavior: Clip.hardEdge, children: [
+      Positioned.fill(child: CustomPaint(painter: WvRoadPainter(_phase))),
+      Positioned.fill(
+          child: CustomPaint(painter: WvRadarPainter(layer: 0, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
+      if (middle != null) middle,
+      Positioned(left: w / 2 - cw / 2, top: h * 0.515, width: cw, height: ch, child: CustomPaint(painter: WvCarPainter())),
+      Positioned.fill(
+          child: CustomPaint(painter: WvRadarPainter(layer: 1, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
+    ]);
+  }
+
   Widget _scene() => LayoutBuilder(builder: (context, b) {
         final w = b.maxWidth, h = b.maxHeight;
-        final lost = _lost;
-        final st = widget.status;
-        String? note;
-        Color? noteCol;
-        if (lost) {
-          note = 'GPS Lost';
-          noteCol = WvTheme.danger;
-        } else if (!st.gpsOk) {
-          note = st.gpsText.contains('слаб') ? 'Слабый GPS' : 'Поиск GPS';
-          noteCol = WvTheme.warn;
-        }
-        final cw = h * 0.34, ch = h * 0.24;
         final cs = h * 0.36;
-        final blips = lost ? const <RadarBlip>[] : widget.blips;
         return Stack(clipBehavior: Clip.hardEdge, children: [
-          Positioned.fill(child: CustomPaint(painter: WvRoadPainter(_phase))),
-          Positioned.fill(
-              child: CustomPaint(painter: WvRadarPainter(layer: 0, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
-          Positioned.fill(
-              child: WvSpeedWidget(
-                  speed: _speed,
-                  unit: widget.d.unit,
-                  over: widget.d.over,
-                  limit: widget.d.limit,
-                  note: note,
-                  noteColor: noteCol)),
-          Positioned(left: w / 2 - cw / 2, top: h * 0.515, width: cw, height: ch, child: CustomPaint(painter: WvCarPainter())),
-          Positioned.fill(
-              child: CustomPaint(painter: WvRadarPainter(layer: 1, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
-          Positioned(
-              left: w * 0.886 - cs / 2,
-              top: h * 0.04,
-              width: cs,
-              height: cs,
-              child: WvCompass(heading: _heading)),
+          Positioned.fill(child: _roadStack(w, h, middle: Positioned.fill(child: _speed()))),
+          Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
         ]);
       });
 }

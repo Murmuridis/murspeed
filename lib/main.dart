@@ -254,7 +254,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
             final radarFam = layout >= 6;
             const glass = false;
             const flat = false;
-            if (landscape && radarFam) {
+            if ((landscape && radarFam) || layout == 10) {
               final st = widget.store;
               final camText = st.busy.isNotEmpty
                   ? 'Камеры: обновляю…'

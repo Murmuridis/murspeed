@@ -107,6 +107,10 @@ void main() {
     await shot('minimal_cam', screen(3, data(cam: true, speed: 62, limit: 50)));
     await shot('wire', screen(4, data(speed: 90)));
     await shot('wire_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
+    tester.view.physicalSize = const Size(1080, 2340);
+    await shot('wire_p', screen(4, data(speed: 90)));
+    await shot('wire_p_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
+    tester.view.physicalSize = const Size(2340, 1080);
     await shot('glass_cam', screen(0, data(cam: true, speed: 62, limit: 50)));
     await shot('neon_cam', screen(2, data(cam: true, speed: 62, limit: 50)));
   });

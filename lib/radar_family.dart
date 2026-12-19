@@ -475,6 +475,12 @@ class _StatusBar extends StatelessWidget {
           child: w)
       : w;
 
+  /// Значок связи с GPS: зелёный — есть, жёлтый — ловит, красный — нет связи.
+  Widget _gpsPin() {
+    final col = s.gpsOk ? const Color(0xFF00E600) : (s.gpsLost ? const Color(0xFFFF3030) : const Color(0xFFFFC400));
+    return CustomPaint(size: const Size(26, 28), painter: _PinPainter(col));
+  }
+
   /// Значок базы камер: зелёный — загружена, жёлтый — обновляется, красный — ошибка или пусто.
   Widget _camState() {
     final busy = s.camText.contains('обновл');
@@ -508,11 +514,15 @@ class _StatusBar extends StatelessWidget {
         _pill(Row(mainAxisSize: MainAxisSize.min, children: [
           logo,
           if (glass) const SizedBox(width: 12) else _sep(),
-          Icon(Icons.circle,
+          if (camIcon)
+            _gpsPin()
+          else ...[
+            Icon(Icons.circle,
               size: 11,
               color: s.gpsOk ? _neon : (s.gpsLost ? const Color(0xFFFF3030) : const Color(0xFFFFC400))),
           const SizedBox(width: 8),
           Text(s.gpsText, style: txt),
+          ],
           if (glass)
             Container(width: 1.2, height: 20, margin: const EdgeInsets.symmetric(horizontal: 14), color: Colors.white38)
           else
@@ -851,4 +861,30 @@ class _DomePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DomePainter o) => true;
+}
+
+
+class _PinPainter extends CustomPainter {
+  _PinPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.11
+      ..strokeJoin = StrokeJoin.round
+      ..color = color;
+    final path = Path()
+      ..moveTo(w * 0.5, h * 0.96)
+      ..lineTo(w * 0.14, h * 0.58)
+      ..arcToPoint(Offset(w * 0.86, h * 0.58), radius: Radius.circular(w * 0.46))
+      ..close();
+    c.drawPath(path, p);
+    c.drawCircle(Offset(w * 0.5, h * 0.4), w * 0.15, p);
+  }
+
+  @override
+  bool shouldRepaint(_PinPainter o) => o.color != color;
 }
