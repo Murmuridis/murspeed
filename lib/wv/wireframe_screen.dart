@@ -134,7 +134,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         child: ValueListenableBuilder<int>(
           valueListenable: _frame,
           builder: (context, _, __) => Stack(children: [
-            Positioned.fill(child: _speed()),
+            Positioned.fill(child: _speedView()),
             Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
           ]),
         ),
@@ -152,7 +152,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     ]);
   }
 
-  Widget _speed() {
+  Widget _speedView() {
     final lost = _lost;
     final st = widget.status;
     String? note;
@@ -187,7 +187,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         final w = b.maxWidth, h = b.maxHeight;
         final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
-          Positioned.fill(child: _roadStack(w, h, middle: Positioned.fill(child: _speed()))),
+          Positioned.fill(child: _roadStack(w, h, middle: Positioned.fill(child: _speedView()))),
           Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
         ]);
       });
