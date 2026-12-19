@@ -475,19 +475,12 @@ class _StatusBar extends StatelessWidget {
           child: w)
       : w;
 
-  /// Значок базы камер: зелёная галочка — загружена, оранжевый — ошибка или пусто, стрелки — обновляется.
+  /// Значок базы камер: зелёный — загружена, жёлтый — обновляется, красный — ошибка или пусто.
   Widget _camState() {
     final busy = s.camText.contains('обновл');
     final bad = s.camError || s.camText.trim().endsWith(': 0');
-    final col = bad ? const Color(0xFFFFC400) : (busy ? Colors.white70 : _neon);
-    return Stack(clipBehavior: Clip.none, children: [
-      Icon(Icons.videocam_outlined, color: Colors.white, size: 26),
-      Positioned(
-        right: -6,
-        bottom: -4,
-        child: Icon(bad ? Icons.error : (busy ? Icons.sync : Icons.check_circle), color: col, size: 15),
-      ),
-    ]);
+    final col = bad ? const Color(0xFFFF3030) : (busy ? const Color(0xFFFFC400) : const Color(0xFF00E600));
+    return Icon(Icons.videocam, color: col, size: 28);
   }
 
   Widget _sep() => Container(width: 1.2, height: 22, margin: const EdgeInsets.symmetric(horizontal: 12), color: Colors.white54);
