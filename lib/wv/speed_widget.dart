@@ -25,7 +25,7 @@ class WvSpeedWidget extends StatelessWidget {
       return Stack(children: [
         Positioned.fill(child: CustomPaint(painter: _SpeedArcPainter(frac, over))),
         Positioned(
-          top: h * 0.035,
+          top: 0,
           left: 0,
           right: 0,
           child: Center(
@@ -33,7 +33,7 @@ class WvSpeedWidget extends StatelessWidget {
                 style: TextStyle(
                     fontFamily: 'Roboto',
                     color: col,
-                    fontSize: h * 0.3,
+                    fontSize: h * 0.27,
                     fontWeight: FontWeight.w700,
                     fontStyle: FontStyle.italic,
                     height: 1.0,
@@ -41,7 +41,7 @@ class WvSpeedWidget extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: h * 0.035 + h * 0.31,
+          top: h * 0.275,
           left: 0,
           right: 0,
           child: Center(
@@ -51,7 +51,7 @@ class WvSpeedWidget extends StatelessWidget {
         ),
         if (note != null)
           Positioned(
-            top: h * 0.035 + h * 0.375,
+            top: h * 0.325,
             left: 0,
             right: 0,
             child: Center(
@@ -68,7 +68,7 @@ class WvSpeedWidget extends StatelessWidget {
             ),
           ),
         if (limit != null)
-          Positioned(left: w / 2 - h * 0.4, top: h * 0.1, child: limitSign(limit, h * 0.11)),
+          Positioned(left: w / 2 - h * 0.4, top: h * 0.06, child: limitSign(limit, h * 0.11)),
       ]);
     });
   }

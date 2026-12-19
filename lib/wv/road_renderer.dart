@@ -29,7 +29,7 @@ class WvRoadPainter extends CustomPainter {
         skyRect,
         Paint()
           ..shader = const LinearGradient(
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [WvTheme.bg, Color(0xFF05122A)])
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [WvTheme.bg, Color(0xFF071A3A)])
               .createShader(skyRect));
 
     // горы: два слоя силуэтов
@@ -52,8 +52,8 @@ class WvRoadPainter extends CustomPainter {
                 .createShader(r));
     }
 
-    ridge(0.13, 0.02, const Color(0xFF0B2146), const [9.0, 1.0, 21.0, 2.3, 41.0]);
-    ridge(0.08, 0.0, const Color(0xFF071530), const [6.0, 4.0, 15.0, 0.7, 33.0]);
+    ridge(0.2, 0.03, const Color(0xFF16386E), const [9.0, 1.0, 21.0, 2.3, 41.0]);
+    ridge(0.12, 0.0, const Color(0xFF0C2347), const [6.0, 4.0, 15.0, 0.7, 33.0]);
 
     // свечение у горизонта
     final glow = Rect.fromCenter(center: Offset(cx, hy), width: w * 0.7, height: h * 0.07);
@@ -85,7 +85,7 @@ class WvRoadPainter extends CustomPainter {
 
     double hill(double x, double z) {
       final ax = x.abs();
-      final e = ((ax - 1.2) / 2.4).clamp(0.0, 1.0);
+      final e = ((ax - 1.2) / 1.6).clamp(0.0, 1.0);
       final k = e * e * (3 - 2 * e);
       final v = math.sin(0.55 * x + 0.35 * z) + 0.9 * math.sin(0.23 * x - 0.28 * z + 1.7) + 0.8 * math.sin(0.12 * x + 0.13 * z + 0.4);
       return k * (1.0 + v / 2.7).clamp(0.0, 2.0);
@@ -94,19 +94,19 @@ class WvRoadPainter extends CustomPainter {
     // точечный рельеф по бокам, корзины по яркости и размеру
     final bins = <int, List<Offset>>{};
     for (final side in const [-1.0, 1.0]) {
-      for (var n = 0; n < 62; n++) {
-        final zRel = n * 0.55 - f * 0.55;
+      for (var n = 0; n < 85; n++) {
+        final zRel = n * 0.4 - f * 0.4;
         final d = zRel + 1.4;
         if (d < 1.4 || d > _far) continue;
-        final zAbs = (n + zBase) * 0.55;
+        final zAbs = (n + zBase) * 0.4;
         final fa = math.pow(1 - d / _far, 0.8).toDouble();
-        for (var x = 1.25; x <= 13.0; x += 0.3) {
+        for (var x = 1.25; x <= 13.0; x += 0.22) {
           final xx = side * x;
           final hh = hill(xx, zAbs);
           if (hh < 0.04) continue;
           final px = sx(xx, d);
           if (px < -10 || px > w + 10) continue;
-          final py = hy + dy / d - hh * 0.2 * h / math.pow(d, 0.55);
+          final py = hy + dy / d - hh * 0.36 * h / math.pow(d, 0.5);
           if (py > h) continue;
           final a = ((0.25 + 0.5 * hh / 2) * fa * 4).clamp(0.4, 3.99).floor();
           final big = d < 5 ? 1 : 0;
@@ -132,7 +132,7 @@ class WvRoadPainter extends CustomPainter {
       if (d < 1.4 || d > _far) continue;
       final a = math.pow(1 - d / _far, 1.3).toDouble();
       c.drawLine(Offset(sx(-1, d), sy(d)), Offset(sx(1, d), sy(d)),
-          Paint()..strokeWidth = 1..color = WvTheme.grid.withValues(alpha: 0.32 * a));
+          Paint()..strokeWidth = 1..color = WvTheme.grid.withValues(alpha: 0.2 * a));
     }
 
     // яркие границы дороги
@@ -164,7 +164,8 @@ class WvRoadPainter extends CustomPainter {
           ..lineTo(sx(lx + half, d1), sy(d1))
           ..lineTo(sx(lx - half, d1), sy(d1))
           ..close();
-        c.drawPath(q, Paint()..color = const Color(0xFFCFF4FF).withValues(alpha: 0.95 * math.pow(a, 0.5).toDouble()));
+        final near = ((d0 - 0.9) / 1.3).clamp(0.0, 1.0);
+        c.drawPath(q, Paint()..color = const Color(0xFFCFF4FF).withValues(alpha: 0.95 * near * math.pow(a, 0.5).toDouble()));
       }
     }
     c.restore();

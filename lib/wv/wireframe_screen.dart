@@ -131,7 +131,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
           note = st.gpsText.contains('слаб') ? 'Слабый GPS' : 'Поиск GPS';
           noteCol = WvTheme.warn;
         }
-        final cw = h * 0.30, ch = h * 0.21;
+        final cw = h * 0.34, ch = h * 0.24;
         final cs = h * 0.42;
         final blips = lost ? const <RadarBlip>[] : widget.blips;
         return Stack(clipBehavior: Clip.hardEdge, children: [
@@ -146,7 +146,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
                   limit: widget.d.limit,
                   note: note,
                   noteColor: noteCol)),
-          Positioned(left: w / 2 - cw / 2, top: h * 0.535, width: cw, height: ch, child: CustomPaint(painter: WvCarPainter())),
+          Positioned(left: w / 2 - cw / 2, top: h * 0.515, width: cw, height: ch, child: CustomPaint(painter: WvCarPainter())),
           Positioned.fill(
               child: CustomPaint(painter: WvRadarPainter(layer: 1, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
           Positioned(

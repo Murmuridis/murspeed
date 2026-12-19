@@ -43,8 +43,8 @@ class WvTripPanel extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(h * 0.3),
           gradient: LinearGradient(colors: [
-            const Color(0xFF0A2A55).withValues(alpha: 0.45),
-            const Color(0xFF06142C).withValues(alpha: 0.6),
+            const Color(0xFF0A2A55).withValues(alpha: 0.88),
+            const Color(0xFF06142C).withValues(alpha: 0.92),
           ]),
           border: Border.all(color: WvTheme.cyan.withValues(alpha: 0.5), width: 1.2),
           boxShadow: [BoxShadow(color: WvTheme.blue.withValues(alpha: 0.25), blurRadius: 14)],

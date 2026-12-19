@@ -15,12 +15,12 @@ class WvRadarPainter extends CustomPainter {
   final bool pulse;
 
   static double _ry(double f, double h) => h * 0.21 * math.pow(f, 0.8).toDouble();
-  static double _rx(double f, double w) => w * 0.29 * math.pow(f, 0.65).toDouble();
+  static double _rx(double f, double w) => w * 0.34 * math.pow(f, 0.55).toDouble();
 
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
-    final ctr = Offset(w / 2, h * 0.555);
+    final ctr = Offset(w / 2, h * 0.545);
 
     if (layer == 0) {
       final arc = Paint()
