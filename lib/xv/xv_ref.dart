@@ -82,7 +82,7 @@ class XvRef extends StatelessWidget {
         txtL(lx(203), 38, gpsLabel, ts(30)),
         at(lx(347.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
         atC(lx(398), 38, 34, 38, CustomPaint(painter: _DbPainter())),
-        txtL(lx(432), 38, status.camText, ts(28.5), w: 330),
+        txtL(lx(432), 38, status.camText, ts(27), w: 330),
         Positioned(left: cx(735), top: y(4), width: 227 * k, height: 66 * k, child: Image.asset('assets/xv/sleigh.png', fit: BoxFit.contain)),
         Positioned(left: rx(1336), top: y(20), width: 75 * k, height: 37 * k, child: _XvBattery(demo: demo, k: k)),
         atC(rx(1548), 38, 46, 46, GestureDetector(onTap: status.onFuel, child: FittedBox(child: Icon(Icons.local_gas_station_outlined, color: white)))),
@@ -122,7 +122,7 @@ class XvRef extends StatelessWidget {
                       shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF0C8), Color(0xFFE8A93C)]).createShader(r),
                       child: Center(child: SizedBox(width: sz * k, height: sz * k, child: icon)))),
               Positioned(left: 0, right: 0, top: (ly - iy + sz / 2 - (label.contains('\n') ? 22 : 12)) * k,
-                  child: Text(label, textAlign: TextAlign.center, style: ts(21, color: on ? goldLight : white).copyWith(height: 0.95))),
+                  child: Text(label, textAlign: TextAlign.center, style: ts(19.5, color: on ? goldLight : white).copyWith(height: 0.95))),
             ]),
           ),
         );
@@ -200,7 +200,7 @@ class XvRef extends StatelessWidget {
               onTap: onTap,
               child: Stack(children: [
                 Positioned(left: 0, top: (80 - 13 - iconSize / 2) * k, width: iconSize * k, height: iconSize * k, child: ic),
-                Positioned(left: (textX - iconX + iconSize / 2) * k, top: (50 - 13 - 12) * k, child: Text(label, style: ts(25))),
+                Positioned(left: (textX - iconX + iconSize / 2) * k, top: (50 - 13 - 12) * k, child: Text(label, style: ts(22))),
                 Positioned(left: (textX - iconX + iconSize / 2) * k, top: (90 - 13 - 22) * k, child: Text(value, style: ts(47))),
               ]),
             ),
@@ -217,7 +217,7 @@ class XvRef extends StatelessWidget {
           Positioned(left: (1232 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
           Positioned(left: (1340 - 40 - 42) * k, top: (845 - 783 - 44) * k, width: 84 * k, height: 88 * k,
               child: CustomPaint(painter: _ShieldPainter(pCol, prot == 0))),
-          Positioned(left: (1410 - 40) * k, top: (812 - 783) * k, child: Text(pTxt, style: ts(31, color: pCol).copyWith(height: 1.12))),
+          Positioned(left: (1410 - 40) * k, top: (812 - 783) * k, child: Text(pTxt, style: ts(29, color: pCol).copyWith(height: 1.12))),
         ])),
       );
 
@@ -379,7 +379,7 @@ class _Marker extends StatelessWidget {
         left: 0, right: 0, top: 84 * k, height: 39 * k,
         child: Center(
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 14 * k),
+            padding: EdgeInsets.symmetric(horizontal: 11 * k),
             height: 38 * k,
             decoration: BoxDecoration(
               color: red ? const Color(0xFF2A0608).withValues(alpha: 0.9) : const Color(0xFF14100A).withValues(alpha: 0.88),
@@ -388,7 +388,7 @@ class _Marker extends StatelessWidget {
               boxShadow: [BoxShadow(color: col.withValues(alpha: 0.45), blurRadius: 8 * k)],
             ),
             alignment: Alignment.center,
-            child: Text(label, style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: 26 * k, height: 1.0)),
+            child: Text(label, style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: 24 * k, height: 1.0)),
           ),
         ),
       ),
