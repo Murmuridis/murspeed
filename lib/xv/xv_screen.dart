@@ -6,9 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../designs.dart';
 import '../radar_family.dart';
-import '../wv/compass_widget.dart';
 import '../wv/radar_overlay.dart';
-import '../wv/speed_widget.dart';
+import 'xv_hud.dart';
 import '../wv/trip_panel.dart';
 import 'xv_scene.dart';
 import 'xv_sleigh.dart';
@@ -157,7 +156,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       note = st.gpsText.contains('слаб') ? 'Слабый GPS' : 'Поиск GPS';
       noteCol = XvTheme.warn;
     }
-    return WvSpeedWidget(speed: _speed, unit: widget.d.unit, over: widget.d.over, limit: widget.d.limit, note: note, noteColor: noteCol);
+    return XvSpeed(speed: _speed, unit: widget.d.unit, over: widget.d.over, limit: widget.d.limit, note: note, noteColor: noteCol);
   }
 
   /// Сама сцена 16:9 у нижнего края области: небо, деревня, олени, радар, борт саней.
@@ -193,11 +192,11 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
                 builder: (context, _, __) => Stack(children: [
                       Positioned.fill(child: _scene(bb.maxWidth, bb.maxHeight)),
                       Positioned.fill(child: _speedView()),
-                      Positioned(left: bb.maxWidth * 0.886 - bb.maxHeight * 0.18, top: bb.maxHeight * 0.04, width: bb.maxHeight * 0.36, height: bb.maxHeight * 0.36, child: WvCompass(heading: _heading)),
+                      Positioned(left: bb.maxWidth * 0.886 - bb.maxHeight * 0.18, top: bb.maxHeight * 0.04, width: bb.maxHeight * 0.36, height: bb.maxHeight * 0.44, child: XvCompass(heading: _heading)),
                     ]))),
           ),
           Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status, camIcon: true)),
-          Positioned(left: 14, top: 54, width: 190, child: _menuPanel()),
+          Positioned(left: 14, top: 54, child: _menuPanel()),
           Positioned(left: 14, right: 14, bottom: 8, height: panelH, child: _panel(grid: false)),
         ]);
       }),
@@ -219,8 +218,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               Positioned.fill(child: Container(color: XvTheme.night)),
               Positioned(left: 0, right: 0, bottom: 0, height: sh, child: _scene(bb.maxWidth, sh)),
               Positioned(left: 0, right: 0, top: 0, height: bb.maxHeight * 0.62, child: _speedView()),
-              Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
-              Positioned(left: 8, top: math.max(bb.maxHeight * 0.4, bb.maxHeight - sh - 112), width: 170, child: _menuPanel()),
+              Positioned(right: 6, top: 4, width: cs, height: cs * 1.25, child: XvCompass(heading: _heading)),
+              Positioned(left: 8, top: math.max(bb.maxHeight * 0.34, bb.maxHeight - sh - 250), child: _menuPanel()),
             ]),
           );
         }),
@@ -232,37 +231,69 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
   // ---------- левая панель: Рождество / Камеры ----------
 
   Widget _menuPanel() {
-    Widget item(int i, IconData ic, String t) {
+    Widget btn(int i, IconData ic, String t) {
       final on = _menu == i;
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _menu = on ? -1 : i),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
-          child: Row(children: [
-            Icon(ic, size: 18, color: on ? XvTheme.gold : XvTheme.ice),
-            const SizedBox(width: 8),
-            Expanded(child: Text(t, style: TextStyle(color: on ? XvTheme.gold : XvTheme.snow, fontSize: 14, fontWeight: FontWeight.w500))),
-            Icon(on ? Icons.expand_less : Icons.expand_more, size: 18, color: XvTheme.text2),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(ic, size: 26, color: on ? XvTheme.gold : XvTheme.ice),
+            const SizedBox(height: 2),
+            Text(t, textAlign: TextAlign.center, style: TextStyle(color: on ? XvTheme.gold : XvTheme.snow, fontSize: 11, height: 1.1)),
           ]),
         ),
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: const Color(0xFF0A1A33).withValues(alpha: 0.86),
-        border: Border.all(color: XvTheme.ice.withValues(alpha: 0.5), width: 1.2),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        item(0, Icons.celebration_outlined, 'Рождество'),
-        if (_menu == 0) _christmasOptions(),
-        Divider(height: 1, color: XvTheme.ice.withValues(alpha: 0.2)),
-        item(1, Icons.videocam_outlined, 'Камеры'),
-        if (_menu == 1) _cameraList(),
+    BoxDecoration frost() => BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFF0A1A33).withValues(alpha: 0.82),
+          border: Border.all(color: XvTheme.ice.withValues(alpha: 0.6), width: 1.3),
+          boxShadow: [BoxShadow(color: XvTheme.ice.withValues(alpha: 0.2), blurRadius: 10)],
+        );
+    final trip = widget.stats;
+    final card = Container(
+      width: 150,
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      decoration: frost(),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          const Icon(Icons.route, color: XvTheme.snow, size: 24),
+          const SizedBox(width: 8),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(trip.path, style: const TextStyle(color: XvTheme.snow, fontSize: 20, fontWeight: FontWeight.w600)))),
+        ]),
+        Divider(height: 10, color: XvTheme.ice.withValues(alpha: 0.3)),
+        Row(children: [
+          const Icon(Icons.timer_outlined, color: XvTheme.gold, size: 22),
+          const SizedBox(width: 8),
+          Text(trip.trip ?? trip.time, style: const TextStyle(color: XvTheme.snow, fontSize: 20, fontWeight: FontWeight.w600)),
+        ]),
       ]),
     );
+    final column = Container(
+      width: 76,
+      decoration: frost(),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        btn(0, Icons.pin_drop_outlined, 'Маршрут'),
+        btn(1, Icons.location_city, 'Города\nи сёла'),
+        btn(2, Icons.park, 'Рождество'),
+        btn(3, Icons.photo_camera_outlined, 'Камеры'),
+      ]),
+    );
+    Widget? details;
+    if (_menu == 0 || _menu == 1) {
+      details = const Padding(padding: EdgeInsets.all(12), child: Text('Данные не загружены', style: TextStyle(color: XvTheme.text2, fontSize: 13)));
+    } else if (_menu == 2) {
+      details = _christmasOptions();
+    } else if (_menu == 3) {
+      details = _cameraList();
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Column(mainAxisSize: MainAxisSize.min, children: [card, const SizedBox(height: 8), column]),
+      if (details != null) ...[const SizedBox(width: 8), Container(width: 190, decoration: frost(), child: details)],
+    ]);
   }
 
   Widget _toggle(String t, bool v, void Function(bool) f) => SizedBox(

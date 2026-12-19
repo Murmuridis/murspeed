@@ -109,7 +109,7 @@ void main() {
     await shot('wire', screen(4, data(speed: 90)));
     await shot('wire_cam', screen(4, data(cam: true, speed: 62, limit: 50)));
     await shot('xmas', screen(5, data(speed: 90, cam: true)));
-    XvSettings.previewMenu = 1;
+    XvSettings.previewMenu = 3;
     await shot('xmas_menu', screen(5, data(speed: 62, limit: 50)));
     XvSettings.previewMenu = null;
     tester.view.physicalSize = const Size(1080, 2340);
