@@ -879,7 +879,7 @@ class _PinPainter extends CustomPainter {
     final path = Path()
       ..moveTo(w * 0.5, h * 0.96)
       ..lineTo(w * 0.14, h * 0.58)
-      ..arcToPoint(Offset(w * 0.86, h * 0.58), radius: Radius.circular(w * 0.46))
+      ..arcToPoint(Offset(w * 0.86, h * 0.58), radius: Radius.circular(w * 0.38), largeArc: true, clockwise: true)
       ..close();
     c.drawPath(path, p);
     c.drawCircle(Offset(w * 0.5, h * 0.4), w * 0.15, p);
