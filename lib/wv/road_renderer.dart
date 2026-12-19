@@ -52,8 +52,8 @@ class WvRoadPainter extends CustomPainter {
                 .createShader(r));
     }
 
-    ridge(0.2, 0.03, const Color(0xFF16386E), const [9.0, 1.0, 21.0, 2.3, 41.0]);
-    ridge(0.12, 0.0, const Color(0xFF0C2347), const [6.0, 4.0, 15.0, 0.7, 33.0]);
+    ridge(0.2, 0.03, const Color(0xFF1F4A8C), const [9.0, 1.0, 21.0, 2.3, 41.0]);
+    ridge(0.12, 0.0, const Color(0xFF143063), const [6.0, 4.0, 15.0, 0.7, 33.0]);
 
     // свечение у горизонта
     final glow = Rect.fromCenter(center: Offset(cx, hy), width: w * 0.7, height: h * 0.07);

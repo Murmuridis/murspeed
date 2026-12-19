@@ -101,8 +101,11 @@ class WvRadarPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       final pw = tp.width + rad * 0.9, ph = tp.height + rad * 0.3;
-      final toRight = g.dx < w / 2;
-      final pc = Offset(g.dx + (toRight ? 1 : -1) * (rad * 0.9 + pw / 2), (m.dy + g.dy) / 2 + rad * 0.3);
+      // подпись — со стороны центра, а если там подписи дуг, то с внешней стороны
+      var toRight = g.dx < w / 2;
+      Offset place(bool r) => Offset(g.dx + (r ? 1 : -1) * (rad * 0.9 + pw / 2), (m.dy + g.dy) / 2 + rad * 0.3);
+      if ((place(toRight).dx - w / 2).abs() < pw / 2 + h * 0.08) toRight = !toRight;
+      final pc = place(toRight);
       final pr = RRect.fromRectAndRadius(Rect.fromCenter(center: pc, width: pw, height: ph), Radius.circular(ph / 2));
       c.drawRRect(pr, Paint()..color = const Color(0xFF05101C));
       c.drawRRect(pr, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = col);
