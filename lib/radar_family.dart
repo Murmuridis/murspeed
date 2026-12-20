@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'designs.dart';
+import 'wifi_chip.dart';
 import 'wv/wireframe_screen.dart';
 import 'xv/xv_screen.dart';
 
@@ -486,7 +487,15 @@ class _StatusBar extends StatelessWidget {
     return CustomPaint(size: const Size(26, 28), painter: _PinPainter(col));
   }
 
+  /// Значок защиты: зелёный — активна, жёлтый — ограничена, красный — не работает.
+  Widget _shield() {
+    final p = s.protection;
+    final col = p == 0 ? const Color(0xFF00E600) : (p == 1 ? const Color(0xFFFFC400) : const Color(0xFFFF3030));
+    return Icon(p == 0 ? Icons.verified_user : (p == 1 ? Icons.gpp_maybe : Icons.gpp_bad), color: col, size: 28);
+  }
+
   /// Значок базы камер: зелёный — загружена, жёлтый — обновляется, красный — ошибка или пусто.
+  // ignore: unused_element
   Widget _camState() {
     final busy = s.camText.contains('обновл');
     final bad = s.camError || s.camText.trim().endsWith(': 0');
@@ -535,9 +544,10 @@ class _StatusBar extends StatelessWidget {
           GestureDetector(
             onTap: s.onSources,
             child: camIcon
-                ? _camState()
+                ? _shield()
                 : Text(s.camText, style: txt.copyWith(color: s.camError ? Colors.orangeAccent : Colors.white)),
           ),
+          if (camIcon) ...[_sep(), const WifiChip()],
           if (s.update)
             GestureDetector(
               onTap: s.onUpdate,

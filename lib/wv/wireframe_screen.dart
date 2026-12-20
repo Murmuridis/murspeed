@@ -87,14 +87,17 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     super.dispose();
   }
 
-  Widget _panel({required bool grid}) => WvTripPanel(
+  Widget _panel({required bool grid}) => ValueListenableBuilder<int>(
+      valueListenable: _frame,
+      builder: (context, _, __) => WvTripPanel(
+        speed: _speed,
         stats: widget.stats,
         d: widget.d,
         protection: widget.status.protection,
         showClock: _clockMode,
         grid: grid,
         onTimeTap: () => setState(() => _clockMode = !_clockMode),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -131,13 +134,12 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
       Expanded(
         child: LayoutBuilder(builder: (context, bb) {
           final mw = bb.maxWidth, mh = bb.maxHeight;
-          final sceneH = mh * 0.74; // дорога с радаром
-          final speedH = mh * 0.55; // скорость заходит на небо сцены
+          final sceneH = mh; // дорога с радаром на всю высоту
           return ValueListenableBuilder<int>(
             valueListenable: _frame,
             builder: (context, _, __) => Stack(children: [
               Positioned(left: 0, right: 0, bottom: 0, height: sceneH, child: _roadStack(mw, sceneH)),
-              Positioned(left: 0, right: 0, top: 0, height: speedH, child: _speedView()),
+              Positioned(left: 0, right: 0, top: 8, child: _noteView(mh)),
               Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
             ]),
           );
@@ -150,6 +152,28 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     ]);
   }
 
+  /// Плашка состояния GPS (скорость теперь в нижней панели).
+  Widget _noteView(double h) {
+    final st = widget.status;
+    String? note;
+    Color col = WvTheme.warn;
+    if (_lost) {
+      note = 'GPS Lost';
+      col = WvTheme.danger;
+    } else if (!st.gpsOk) {
+      note = st.gpsText.contains('слаб') ? 'Слабый GPS' : 'Поиск GPS';
+    }
+    if (note == null) return const SizedBox.shrink();
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: Colors.black.withValues(alpha: 0.7), border: Border.all(color: col, width: 1.4)),
+        child: Text(note, style: TextStyle(fontFamily: 'Roboto', color: col, fontSize: 15, fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  // ignore: unused_element
   Widget _speedView() {
     final lost = _lost;
     final st = widget.status;
@@ -185,7 +209,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         final w = b.maxWidth, h = b.maxHeight;
         final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
-          Positioned.fill(child: _roadStack(w, h, middle: Positioned.fill(child: _speedView()))),
+          Positioned.fill(child: _roadStack(w, h, middle: Positioned(left: 0, right: 0, top: h * 0.04, child: _noteView(h)))),
           Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
         ]);
       });

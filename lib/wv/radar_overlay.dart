@@ -14,8 +14,8 @@ class WvRadarPainter extends CustomPainter {
   final List<RadarBlip> blips;
   final bool pulse;
 
-  static double _ry(double f, double h) => h * 0.21 * math.pow(f, 0.8).toDouble();
-  static double _rx(double f, double w) => w * 0.34 * math.pow(f, 0.55).toDouble();
+  static double _ry(double f, double h) => h * 0.40 * math.pow(f, 0.85).toDouble();
+  static double _rx(double f, double w) => w * 0.38 * math.pow(f, 0.6).toDouble();
 
   @override
   void paint(Canvas c, Size s) {
@@ -42,7 +42,7 @@ class WvRadarPainter extends CustomPainter {
         final tp = TextPainter(
           text: TextSpan(
               text: '${(range * f).round()} м',
-              style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: h * 0.034, fontWeight: FontWeight.w500)),
+              style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: h * 0.038, fontWeight: FontWeight.w500)),
           textDirection: TextDirection.ltr,
         )..layout();
         final rect = Rect.fromCenter(center: p, width: tp.width + h * 0.03, height: tp.height + 4);

@@ -15,7 +15,10 @@ class WvTripPanel extends StatelessWidget {
     required this.showClock,
     required this.onTimeTap,
     this.grid = false,
+    this.speed,
   });
+  /// Если задана — последняя ячейка показывает текущую скорость вместо защиты.
+  final double? speed;
   final RadarStats stats;
   final DesignData d;
   final int protection;
@@ -68,6 +71,25 @@ class WvTripPanel extends StatelessWidget {
                 ),
         ),
       );
+      final sp = speed;
+      final Widget last = sp == null
+          ? guard
+          : Expanded(
+              flex: 8,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                    Text('${sp.round()}',
+                        style: TextStyle(fontFamily: 'Roboto', color: d.over ? WvTheme.danger : WvTheme.text, fontSize: h * 0.62,
+                            fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, height: 1.0)),
+                    SizedBox(width: h * 0.06),
+                    Text(d.unit == 'mph' ? 'mph' : 'км/ч', style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text2, fontSize: h * 0.2)),
+                    if (d.limit != null) ...[SizedBox(width: h * 0.14), limitSign(d.limit, h * 0.56)],
+                  ]),
+                ),
+              ),
+            );
       final avg = stat(10, Icons.speed, 'Средняя скорость', stats.avg);
       final path = stat(8, Icons.route, 'Путь', stats.path);
       final time = showClock
@@ -78,9 +100,9 @@ class WvTripPanel extends StatelessWidget {
           ? Column(children: [
               Expanded(child: Row(children: [avg, vdiv(), path])),
               Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 8), color: WvTheme.cyan.withValues(alpha: 0.3)),
-              Expanded(child: Row(children: [time, vdiv(), guard])),
+              Expanded(child: Row(children: [time, vdiv(), last])),
             ])
-          : Row(children: [avg, vdiv(), path, vdiv(), time, vdiv(), guard]);
+          : Row(children: [avg, vdiv(), path, vdiv(), time, vdiv(), last]);
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
