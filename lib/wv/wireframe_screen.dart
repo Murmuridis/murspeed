@@ -143,7 +143,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             left: 18,
             bottom: panelH + 18,
             child: ValueListenableBuilder<int>(
-                valueListenable: _frame, builder: (context, _, __) => _noteView(b.maxHeight * 0.8, b.maxWidth * 0.4)),
+                valueListenable: _frame, builder: (context, _, __) => _noteView(b.maxHeight * 0.8, b.maxWidth * 0.36)),
           ),
         ]);
       }),
