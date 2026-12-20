@@ -11,6 +11,10 @@ const kUserAgent =
 
 /// Запросы к Overpass API (данные OpenStreetMap). Если один сервер недоступен
 /// или отвечает ошибкой, пробуется следующий.
+/// Короткое сообщение, когда все серверы OpenStreetMap заняты.
+const kOsmBusy = 'Серверы OpenStreetMap временно перегружены. Повторю сам через 10 минут, '
+    'остальные источники камер работают.';
+
 class Overpass {
   static const endpoints = [
     'https://overpass-api.de/api/interpreter',
@@ -21,15 +25,25 @@ class Overpass {
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   ];
 
+  /// Сервер, ответивший «слишком часто» или «перегружен», временно не трогаем.
+  static final Map<String, DateTime> _coolUntil = {};
+
+  static void _cool(String host, int sec) =>
+      _coolUntil[host] = DateTime.now().add(Duration(seconds: sec));
+
   static Future<Map<String, dynamic>> run(String query,
       {int timeoutSec = 30}) async {
     final errs = <String>[];
     String? lastMsg;
     String prevHost = '';
+    var tried = 0;
     for (final url in endpoints) {
       if (lastMsg != null) errs.add('$prevHost: $lastMsg');
       lastMsg = null;
       prevHost = Uri.parse(url).host;
+      final until = _coolUntil[prevHost];
+      if (until != null && DateTime.now().isBefore(until)) continue;
+      tried++;
       try {
         final r = await http
             .post(Uri.parse(url),
@@ -40,6 +54,7 @@ class Overpass {
                 body: {'data': query})
             .timeout(Duration(seconds: timeoutSec));
         if (r.statusCode != 200) {
+          _cool(prevHost, r.statusCode == 429 ? 180 : 300);
           lastMsg = 'HTTP ${r.statusCode}'
               '${r.statusCode == 429 ? ' (слишком часто)' : r.statusCode == 403 ? ' (запрещено)' : r.statusCode == 504 || r.statusCode == 502 ? ' (перегружен)' : ''}';
           continue;
@@ -48,6 +63,7 @@ class Overpass {
         final head = t.trimLeft();
         if (!head.startsWith('{')) {
           lastMsg = _htmlError(head);
+          _cool(prevHost, 300);
           continue;
         }
         final j = jsonDecode(t) as Map<String, dynamic>;
@@ -60,14 +76,12 @@ class Overpass {
         return j;
       } catch (e) {
         lastMsg = shortNetError(e);
+        _cool(prevHost, 120);
       }
     }
     if (lastMsg != null) errs.add('$prevHost: $lastMsg');
-    throw errs.isEmpty
-        ? 'нет связи'
-        : 'Серверы OSM сейчас не отвечают (${errs.length} из ${endpoints.length}), '
-            'повторю позже. Камеры из других источников работают.\n'
-            '${errs.join('\n')}';
+    if (tried == 0) throw kOsmBusy;
+    throw errs.isEmpty ? 'нет связи' : kOsmBusy;
   }
 
   /// Короткое человеческое описание сетевой ошибки.
@@ -195,43 +209,62 @@ class SpeedLimitSource {
     return math.sqrt(qx * qx + qy * qy);
   }
 
+  // дороги вокруг последней загрузки: запрос в OSM раз на ~700 м пути, а не каждые 10 с
+  List<(Map, List)> _ways = [];
+  double? _wLat, _wLon;
+  DateTime _wTry = DateTime.fromMillisecondsSinceEpoch(0);
+  static const _wR = 1200; // радиус загрузки, м
+
+  Future<void> _loadWays(double lat, double lon) async {
+    final now = DateTime.now();
+    if (now.difference(_wTry).inSeconds < 60) return; // после неудачи не чаще раза в минуту
+    _wTry = now;
+    final re = _roads.join('|');
+    final j = await Overpass.run(
+        '[out:json][timeout:25];'
+        'way(around:$_wR,$lat,$lon)["highway"~"^($re)\$"];out tags geom qt;',
+        timeoutSec: 30);
+    final out = <(Map, List)>[];
+    for (final e in (j['elements'] as List? ?? [])) {
+      final m = e as Map;
+      out.add(((m['tags'] as Map?) ?? const {}, (m['geometry'] as List?) ?? const []));
+    }
+    _ways = out;
+    _wLat = lat;
+    _wLon = lon;
+  }
+
   /// true, если значение изменилось
   Future<bool> maybeLimit(double lat, double lon) async {
     if (_busy) return false;
     final now = DateTime.now();
     final moved = _lat == null ? 1e9 : distanceM(_lat!, _lon!, lat, lon);
-    if (now.difference(_at).inSeconds < 10 || moved < 60) return false;
+    if (now.difference(_at).inSeconds < 3 || moved < 25) return false;
     _busy = true;
     _at = now;
     _lat = lat;
     _lon = lon;
     try {
-      final j = await Overpass.run(
-          '[out:json][timeout:10];'
-          'way(around:30,$lat,$lon)["highway"];out tags geom 12;',
-          timeoutSec: 12);
+      if (_wLat == null || distanceM(_wLat!, _wLon!, lat, lon) > _wR - 500) {
+        try {
+          await _loadWays(lat, lon);
+        } catch (_) {
+          if (_wLat == null || distanceM(_wLat!, _wLon!, lat, lon) > _wR) return false;
+        }
+      }
       int? found;
-      var best = 1e9;
-      for (final e in (j['elements'] as List? ?? [])) {
-        final m = e as Map;
-        final tags = (m['tags'] as Map?) ?? const {};
-        if (!_roads.contains(tags['highway']?.toString())) continue;
-        final geom = (m['geometry'] as List?) ?? const [];
-        var d = 1e9;
+      var best = 30.0; // дальше 30 м от дороги — не считаем
+      for (final w in _ways) {
+        final geom = w.$2;
         for (var i = 0; i + 1 < geom.length; i++) {
           final p = geom[i] as Map, q = geom[i + 1] as Map;
-          final dd = _segM(
-              lat,
-              lon,
-              (p['lat'] as num).toDouble(),
-              (p['lon'] as num).toDouble(),
-              (q['lat'] as num).toDouble(),
-              (q['lon'] as num).toDouble());
-          if (dd < d) d = dd;
-        }
-        if (d < best) {
-          best = d;
-          found = fromTags(tags);
+          final pa = (p['lat'] as num).toDouble(), po = (p['lon'] as num).toDouble();
+          if ((pa - lat).abs() > 0.01 || (po - lon).abs() > 0.015) continue;
+          final dd = _segM(lat, lon, pa, po, (q['lat'] as num).toDouble(), (q['lon'] as num).toDouble());
+          if (dd < best) {
+            best = dd;
+            found = fromTags(w.$1);
+          }
         }
       }
       if (found != null) _hit = now;
