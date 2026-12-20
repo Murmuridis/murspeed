@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'battery_chip.dart';
 import 'designs.dart';
 import 'wifi_chip.dart';
 import 'wv/wireframe_screen.dart';
@@ -526,7 +527,7 @@ class _StatusBar extends StatelessWidget {
       height: 40,
       child: Row(children: [
         _pill(Row(mainAxisSize: MainAxisSize.min, children: [
-          logo,
+          if (camIcon) GestureDetector(onTap: s.onSettings, child: logo) else logo,
           if (glass) const SizedBox(width: 12) else _sep(),
           if (camIcon)
             _gpsPin()
@@ -547,7 +548,7 @@ class _StatusBar extends StatelessWidget {
                 ? _shield()
                 : Text(s.camText, style: txt.copyWith(color: s.camError ? Colors.orangeAccent : Colors.white)),
           ),
-          if (camIcon) ...[_sep(), const WifiChip()],
+          if (camIcon) ...[_sep(), const WifiChip(), _sep(), const BatteryChip(large: true)],
           if (s.update)
             GestureDetector(
               onTap: s.onUpdate,
@@ -559,19 +560,20 @@ class _StatusBar extends StatelessWidget {
         ])),
         const Spacer(),
         _pill(Row(mainAxisSize: MainAxisSize.min, children: [
-          if (!glass) _sep(),
-          s.battery,
+          if (!glass && !camIcon) _sep(),
+          if (!camIcon) s.battery,
           IconButton(
             tooltip: 'Бензин',
             visualDensity: VisualDensity.compact,
             onPressed: s.onFuel,
-            icon: const Icon(Icons.local_gas_station, color: Colors.white),
+            icon: Icon(Icons.local_gas_station, color: Colors.white, size: camIcon ? 30 : null),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: s.onSettings,
-            icon: const Icon(Icons.settings, color: Colors.white),
-          ),
+          if (!camIcon)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: s.onSettings,
+              icon: const Icon(Icons.settings, color: Colors.white),
+            ),
         ])),
       ]),
     );

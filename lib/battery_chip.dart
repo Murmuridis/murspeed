@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 /// Заряд батареи телефона для строки статуса: значок и проценты.
 /// Зарядка — зелёный со значком молнии, ≤30% — янтарный, ≤15% — красный.
 class BatteryChip extends StatefulWidget {
-  const BatteryChip({super.key});
+  const BatteryChip({super.key, this.large = false});
+  /// Крупный значок для строки значков Wireframe: зелёный — норма.
+  final bool large;
 
   @override
   State<BatteryChip> createState() => _BatteryChipState();
@@ -62,17 +64,18 @@ class _BatteryChipState extends State<BatteryChip> {
     if (l == null) return const SizedBox.shrink();
     final charging =
         _state == BatteryState.charging || _state == BatteryState.full;
+    final big = widget.large;
     final color = charging
-        ? Colors.lightGreenAccent
+        ? (big ? const Color(0xFF00E600) : Colors.lightGreenAccent)
         : l <= 15
             ? const Color(0xFFFF5252)
             : l <= 30
                 ? Colors.amberAccent
-                : Colors.white54;
+                : (big ? const Color(0xFF00E600) : Colors.white54);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(_icon(l, charging), size: 18, color: color),
-      const SizedBox(width: 2),
-      Text('$l%', style: TextStyle(fontSize: 13, color: color)),
+      Icon(_icon(l, charging), size: big ? 28 : 18, color: color),
+      SizedBox(width: big ? 4 : 2),
+      Text('$l%', style: TextStyle(fontSize: big ? 17 : 13, color: big ? Colors.white : color)),
     ]);
   }
 }
