@@ -257,6 +257,35 @@ class CameraStore extends ChangeNotifier {
 
   // ---- загрузка ----------------------------------------------------------
 
+  /// Запросы к одному серверу идут по очереди: параллельные загрузки mapatlas.eu
+  /// сбрасывал («Connection reset by peer»).
+  static final Map<String, Future<void>> _hostQueue = {};
+
+  Future<http.Response> _fetch(String url) {
+    final host = Uri.parse(url).host;
+    final prev = _hostQueue[host] ?? Future<void>.value();
+    final done = Completer<void>();
+    _hostQueue[host] = done.future;
+    return prev.catchError((_) {}).then((_) async {
+      try {
+        Object? last;
+        for (var i = 0; i < 3; i++) {
+          if (i > 0) await Future<void>.delayed(Duration(seconds: i * 4));
+          try {
+            return await http
+                .get(Uri.parse(url), headers: {'User-Agent': kUserAgent})
+                .timeout(const Duration(seconds: 90));
+          } catch (e) {
+            last = e; // сеть оборвалась — пробуем ещё раз
+          }
+        }
+        throw last!;
+      } finally {
+        done.complete();
+      }
+    });
+  }
+
   /// Загружает/обновляет источник. Ошибка попадает в s.error.
   Future<void> update(CamSource s, {double? lat, double? lon, int radiusKm = 6}) async {
     if (busy.contains(s.id) || s.type == SrcType.file) return;
@@ -277,9 +306,7 @@ class CameraStore extends ChangeNotifier {
         case SrcType.osmCountry:
           list = await Overpass.country(s.iso, s.id);
         case SrcType.url:
-          final r = await http
-              .get(Uri.parse(s.url), headers: {'User-Agent': kUserAgent})
-              .timeout(const Duration(seconds: 90));
+          final r = await _fetch(s.url);
           if (r.statusCode != 200) throw 'HTTP ${r.statusCode}';
           if (r.bodyBytes.length > 40 * 1024 * 1024) throw 'файл больше 40 МБ';
           list = parseBytes(r.bodyBytes, s);
@@ -295,8 +322,11 @@ class CameraStore extends ChangeNotifier {
       await _persist();
       _rebuild();
     } catch (e) {
-      final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
-      s.error = t.length > 700 ? t.substring(0, 700) : t;
+      // короткое понятное сообщение; старые точки источника остаются в работе
+      final t = (e is String ? e : 'сервер ${Uri.tryParse(s.url)?.host ?? ''}: ${Overpass.shortNetError(e)}')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      final kept = s.count > 0 ? ' Работают загруженные ранее точки, повторю позже.' : '';
+      s.error = (t.length > 300 ? t.substring(0, 300) : t) + kept;
       await _persist();
     } finally {
       busy.remove(s.id);
