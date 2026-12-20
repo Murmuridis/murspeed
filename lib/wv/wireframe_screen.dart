@@ -138,6 +138,13 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
           ),
           Positioned(left: 14, right: 14, top: 6, height: 40, child: radarStatusBar(widget.status, camIcon: true)),
           Positioned(left: 14, right: 14, bottom: 8, height: panelH, child: _panel(grid: false)),
+          // плашка камеры — слева над панелью, где не мешает радару
+          Positioned(
+            left: 18,
+            bottom: panelH + 18,
+            child: ValueListenableBuilder<int>(
+                valueListenable: _frame, builder: (context, _, __) => _noteView(b.maxHeight * 0.8, b.maxWidth * 0.4)),
+          ),
         ]);
       }),
     );
@@ -286,7 +293,6 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(child: _roadStack(w, h)),
-          Positioned(left: w * 0.03, top: h * 0.04, child: _noteView(h, w * 0.4)),
           Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
         ]);
       });
