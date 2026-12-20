@@ -98,6 +98,7 @@ void main() {
     XvSettings.demo = false;
 
     Future<void> shot(String name) async {
+      ctrl.lastFixAt = DateTime.now().add(const Duration(minutes: 5)); // свежая точка GPS на время снимка
       final key = GlobalKey();
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
