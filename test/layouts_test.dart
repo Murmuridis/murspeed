@@ -49,6 +49,12 @@ void main() {
     await _font('Roboto', ['$dir/Roboto-Light.ttf', '$dir/Roboto-Regular.ttf', '$dir/Roboto-Medium.ttf', '$dir/Roboto-Bold.ttf']);
     await _font('Playfair', ['assets/fonts/PlayfairDisplay-Italic.ttf']);
     await _font('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
+    for (final ch in ['dev.fluttercommunity.plus/connectivity', 'dev.fluttercommunity.plus/connectivity_status']) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(ch), (call) async {
+        if (call.method == 'check') return ['wifi'];
+        return null;
+      });
+    }
     Directory('preview').createSync(recursive: true);
 
     // платформенные каналы в тесте молчат
