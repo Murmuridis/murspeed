@@ -32,9 +32,10 @@ void main() {
     ]);
     await _font('Playfair', ['assets/fonts/PlayfairDisplay-Italic.ttf']);
     await _font('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
-    for (final ch in ['dev.fluttercommunity.plus/connectivity', 'dev.fluttercommunity.plus/connectivity_status']) {
+    for (final ch in ['dev.fluttercommunity.plus/connectivity', 'dev.fluttercommunity.plus/connectivity_status', 'dev.fluttercommunity.plus/battery', 'dev.fluttercommunity.plus/charging']) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(ch), (call) async {
         if (call.method == 'check') return ['wifi'];
+        if (call.method == 'getBatteryLevel') return 79;
         return null;
       });
     }
