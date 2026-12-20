@@ -122,6 +122,8 @@ class SettingsPage extends StatelessWidget {
             }),
             _drop('Дальность радара', 'radar', settings.radarRange,
                 {1000: '1 км', 1500: '1,5 км', 3000: '3 км'}),
+            _sw('Заправки на экране', 'fuelonroad', settings.fuelOnRoad,
+                sub: 'Метки с ценой E10 на радаре и плашка при приближении'),
             _sw('Данные поездки', 'showtrip', settings.showTrip,
                 sub: 'Пробег, максимум, средняя. Долгое нажатие сбрасывает'),
             _section('Оповещения о камерах'),

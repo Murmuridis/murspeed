@@ -413,7 +413,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   /// Заправки для радаров: синие метки с колонкой; подпись — марка и цена.
   List<RadarBlip> _fuelBlips(DriveController c) => [
         for (final f in c.fuelBlips)
-          RadarBlip(f.rel, f.dist, RadarBlip.fuelColor, false, fuel: true, label: _fuelLabel(f.station)),
+          RadarBlip(f.rel, f.dist, RadarBlip.fuelColor, false,
+              fuel: true, label: _fuelLabel(f.station), price: f.station.price, tier: f.tier, best: f.best, ref: f.station),
       ];
 
   String _fuelLabel(dynamic s) {

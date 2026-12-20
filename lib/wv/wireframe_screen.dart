@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import 'package:flutter/scheduler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../designs.dart';
+import '../fuel_api.dart';
+import '../fuel_nav.dart';
 import '../radar_family.dart';
 import 'car_painter.dart';
 import 'compass_widget.dart';
@@ -45,7 +49,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   Duration _last = Duration.zero;
   bool _lostNow = false;
   static bool _clockMode = false;
-  Color _edgeCol = WvTheme.cyan; // время: false — поездки, true — текущее (по нажатию)
+  Color _edgeCol = WvTheme.cyan;
+  static String _navPref = 'ask'; // время: false — поездки, true — текущее (по нажатию)
 
   bool get _lost {
     final s = widget.status;
@@ -57,6 +62,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   @override
   void initState() {
     super.initState();
+    _loadNav();
     _speed = widget.d.speed;
     _heading = widget.d.heading ?? 0;
     if (widget.animate) _ticker = createTicker(_tick)..start();
@@ -96,6 +102,27 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   bool get _overCam {
     final m = widget.d.camMax;
     return _alertLevel > 0 && m != null && _speed > m + 2;
+  }
+
+  void _loadNav() {
+    SharedPreferences.getInstance().then((p) => _navPref = p.getString('fuel_nav') ?? 'ask').catchError((_) => 'ask');
+  }
+
+  void _go(RadarBlip b) {
+    final st = b.ref;
+    if (st is Station) Nav.byPref(context, st, _navPref);
+  }
+
+  /// Ближайшая заправка впереди (до 2 км) — для плашки.
+  RadarBlip? get _fuelAhead {
+    if (_lost) return null;
+    RadarBlip? best;
+    for (final b in widget.blips) {
+      if (!b.fuel || b.dist > 2000) continue;
+      if (math.cos(b.rel * math.pi / 180) < 0.64) continue; // ±50° от курса
+      if (best == null || b.dist < best.dist) best = b;
+    }
+    return best;
   }
 
   @override
@@ -231,9 +258,70 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     ));
   }
 
+  /// Плашка заправки впереди (когда нет камеры): марка, цена, расстояние; нажатие — навигация.
+  Widget _fuelBanner(RadarBlip b, double h, double maxW) {
+    const col = RadarBlip.fuelColor;
+    final dist = b.dist;
+    final dt = dist >= 1000 ? '${(dist / 1000).toStringAsFixed(1)} км' : '${(dist / 10).round() * 10} м';
+    final fs = (h * 0.075).clamp(16.0, 34.0);
+    final name = (b.label ?? 'Заправка').split(' · ').first;
+    return GestureDetector(
+      onTap: () => _go(b),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxW),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(fs * 0.5, fs * 0.3, fs * 0.6, fs * 0.3),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(fs * 0.7),
+              color: const Color(0xFF05101C).withValues(alpha: 0.9),
+              border: Border.all(color: col, width: 2),
+              boxShadow: [BoxShadow(color: col.withValues(alpha: 0.35), blurRadius: 14)],
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  padding: EdgeInsets.all(fs * 0.22),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: col),
+                  child: Icon(Icons.local_gas_station, color: Colors.white, size: fs * 0.9),
+                ),
+                if (b.best) Padding(padding: EdgeInsets.only(left: fs * 0.2), child: Icon(Icons.star, color: const Color(0xFFFFD54F), size: fs * 0.8)),
+                SizedBox(width: fs * 0.4),
+                Text(name, style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: fs * 0.62, fontWeight: FontWeight.w500)),
+                SizedBox(width: fs * 0.5),
+                Text(dt, style: TextStyle(fontFamily: 'Roboto', color: col, fontSize: fs * 1.15, fontWeight: FontWeight.w700, height: 1.0)),
+                if (b.priceText != null) ...[
+                  SizedBox(width: fs * 0.5),
+                  Text(b.priceText!, style: TextStyle(fontFamily: 'Roboto', color: RadarBlip.tierColor(b.tier), fontSize: fs * 0.9, fontWeight: FontWeight.w700)),
+                ],
+                SizedBox(width: fs * 0.4),
+                Icon(Icons.navigation, color: WvTheme.text2, size: fs * 0.8),
+              ]),
+              SizedBox(height: fs * 0.25),
+              SizedBox(
+                width: fs * 9,
+                height: fs * 0.18,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(fs),
+                  child: Stack(children: [
+                    Positioned.fill(child: Container(color: Colors.white.withValues(alpha: 0.12))),
+                    FractionallySizedBox(widthFactor: (dist / 2000).clamp(0.02, 1.0), child: Container(color: col)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Плашка состояния GPS (скорость теперь в нижней панели).
   Widget _noteView(double h, double maxW) {
     if (_alertLevel > 0) return _camBanner(h, maxW);
+    final fa = _fuelAhead;
+    if (fa != null && !_lost && widget.status.gpsOk) return _fuelBanner(fa, h, maxW);
     final st = widget.status;
     String? note;
     Color col = WvTheme.warn;
@@ -274,7 +362,24 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   Widget _roadStack(double w, double h, {Widget? middle}) {
     final blips = _lost ? const <RadarBlip>[] : widget.blips;
     final cw = h * 0.34, ch = h * 0.24;
-    return Stack(clipBehavior: Clip.hardEdge, children: [
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTapUp: (e) {
+        RadarBlip? hit;
+        var bestD = h * 0.09;
+        for (final b in blips) {
+          if (!b.fuel) continue;
+          final m = WvRadarPainter.markerAt(b, Size(w, h), widget.range);
+          if (m == null) continue;
+          final d = (m - e.localPosition).distance;
+          if (d < bestD) {
+            bestD = d;
+            hit = b;
+          }
+        }
+        if (hit != null) _go(hit);
+      },
+      child: Stack(clipBehavior: Clip.hardEdge, children: [
       Positioned.fill(
           child: CustomPaint(
               painter: WvRoadPainter(_phase,
@@ -285,7 +390,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
       Positioned(left: w / 2 - cw / 2, top: h * 0.515, width: cw, height: ch, child: CustomPaint(painter: WvCarPainter())),
       Positioned.fill(
           child: CustomPaint(painter: WvRadarPainter(layer: 1, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
-    ]);
+    ]));
   }
 
   Widget _scene() => LayoutBuilder(builder: (context, b) {

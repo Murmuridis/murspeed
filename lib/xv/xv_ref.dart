@@ -199,7 +199,7 @@ class XvRef extends StatelessWidget {
         final red = bl.target;
         marks.add(Positioned(
             left: cx(px) - 70 * k, top: y(py) - 48 * k, width: 140 * k, height: 132 * k,
-            child: GestureDetector(onTap: onMarker == null ? null : () => onMarker!(selected == i ? null : i), child: _Marker(k: k, red: red, dist: bl.dist, fuel: bl.fuel))));
+            child: GestureDetector(onTap: onMarker == null ? null : () => onMarker!(selected == i ? null : i), child: _Marker(k: k, red: red, dist: bl.dist, fuel: bl.fuel, price: bl.priceText, priceCol: RadarBlip.tierColor(bl.tier), best: bl.best))));
         if (selected == i) {
           final a = ((bl.rel % 360) + 360) % 360;
           final dir = a < 15 || a > 345 ? 'прямо по курсу' : (a < 180 ? 'справа по курсу' : 'слева по курсу');
@@ -418,9 +418,11 @@ class _ArcPainter extends CustomPainter {
 }
 
 class _Marker extends StatelessWidget {
-  const _Marker({required this.k, required this.red, required this.dist, this.fuel = false});
+  const _Marker({required this.k, required this.red, required this.dist, this.fuel = false, this.price, this.priceCol = Colors.white, this.best = false});
   final double k;
-  final bool red, fuel;
+  final bool red, fuel, best;
+  final String? price;
+  final Color priceCol;
   final double dist;
   @override
   Widget build(BuildContext context) {
@@ -430,8 +432,11 @@ class _Marker extends StatelessWidget {
       Positioned(left: 70 * k - 36 * k, top: 48 * k - 36 * k, width: 72 * k, height: 72 * k,
           child: CustomPaint(painter: _RingPainter(col, red && !fuel, k, fuel: fuel))),
       Positioned(left: 70 * k - 17 * k, top: 48 * k - 15 * k, width: 34 * k, height: 30 * k, child: FittedBox(child: Icon(fuel ? Icons.local_gas_station : Icons.photo_camera, color: Colors.white))),
+      if (fuel && best)
+        Positioned(left: 70 * k - 16 * k, top: 48 * k - 36 * k - 30 * k, width: 32 * k, height: 30 * k,
+            child: const FittedBox(child: Icon(Icons.star, color: Color(0xFFFFD54F)))),
       Positioned(
-        left: 0, right: 0, top: 84 * k, height: 39 * k,
+        left: -40 * k, right: -40 * k, top: 84 * k, height: 39 * k,
         child: Center(
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 11 * k),
@@ -443,7 +448,13 @@ class _Marker extends StatelessWidget {
               boxShadow: [BoxShadow(color: col.withValues(alpha: 0.45), blurRadius: 8 * k)],
             ),
             alignment: Alignment.center,
-            child: Text(label, style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: 24 * k, height: 1.0)),
+            child: Text.rich(
+                TextSpan(text: label, children: [
+                  if (fuel && price != null) TextSpan(text: '  $price', style: TextStyle(color: priceCol, fontWeight: FontWeight.w600)),
+                ]),
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: 24 * k, height: 1.0)),
           ),
         ),
       ),

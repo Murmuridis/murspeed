@@ -17,6 +17,19 @@ class WvRadarPainter extends CustomPainter {
   static double _ry(double f, double h) => h * 0.40 * math.pow(f, 0.85).toDouble();
   static double _rx(double f, double w) => w * 0.38 * math.pow(f, 0.6).toDouble();
 
+  /// Центр «головки» метки на экране — для нажатий; null, если метка не рисуется.
+  static Offset? markerAt(RadarBlip b, Size s, double range) {
+    final w = s.width, h = s.height;
+    if (b.dist > range) return null;
+    final ang = b.rel * math.pi / 180;
+    if (math.cos(ang) < -0.05) return null;
+    final ctr = Offset(w / 2, h * 0.545);
+    final f = (b.dist / range).clamp(0.05, 1.0);
+    final g = ctr + Offset(math.sin(ang) * _rx(f, w), -math.cos(ang) * _ry(f, h) * 0.85);
+    final rad = h * (0.032 + 0.022 * (1 - f)) * (b.target ? 1.15 : (b.best ? 1.2 : 1.0));
+    return g - Offset(0, rad * 3.4);
+  }
+
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
@@ -59,7 +72,7 @@ class WvRadarPainter extends CustomPainter {
       final f = (b.dist / range).clamp(0.05, 1.0);
       final g = ctr + Offset(math.sin(ang) * _rx(f, w), -math.cos(ang) * _ry(f, h) * 0.85);
       final col = b.fuel ? RadarBlip.fuelColor : (b.target ? WvTheme.danger : WvTheme.warn);
-      final rad = h * (0.032 + 0.022 * (1 - f)) * (b.target ? 1.15 : 1.0);
+      final rad = h * (0.032 + 0.022 * (1 - f)) * (b.target ? 1.15 : (b.best ? 1.2 : 1.0));
       final m = g - Offset(0, rad * 3.4);
 
       // кольца на земле
@@ -92,12 +105,23 @@ class WvRadarPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       ic.paint(c, m - Offset(ic.width / 2, ic.height / 2));
+      if (b.fuel && b.best) {
+        // самая дешёвая — золотая звезда над меткой
+        final st = TextPainter(
+          text: TextSpan(text: String.fromCharCode(Icons.star.codePoint), style: TextStyle(fontFamily: 'MaterialIcons', fontSize: rad * 1.1, color: const Color(0xFFFFD54F))),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        st.paint(c, m - Offset(st.width / 2, rad * 1.05 + st.height));
+      }
 
       // расстояние до камеры рядом со стойкой, со стороны центра экрана
       final dist = b.dist >= 1000 ? '${(b.dist / 1000).toStringAsFixed(1)} км' : '${(b.dist / 10).round() * 10} м';
+      final ts = TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: rad * 0.95, fontWeight: FontWeight.w600);
+      final pt = b.fuel ? b.priceText : null;
       final tp = TextPainter(
-        text: TextSpan(
-            text: dist, style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: rad * 0.95, fontWeight: FontWeight.w600)),
+        text: TextSpan(text: dist, style: ts, children: [
+          if (pt != null) TextSpan(text: '  $pt', style: ts.copyWith(color: RadarBlip.tierColor(b.tier))),
+        ]),
         textDirection: TextDirection.ltr,
       )..layout();
       final pw = tp.width + rad * 0.9, ph = tp.height + rad * 0.3;

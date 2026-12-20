@@ -72,6 +72,7 @@ class Settings extends ChangeNotifier {
   }
   bool get mph => _b('mph', false);
   bool get showTrip => _b('showtrip', true);
+  bool get fuelOnRoad => _b('fuelonroad', true); // заправки на экране скорости
   int get hud => _i('hud', 0);
   int get theme => _i('theme', 0);
   int get radarRange => _i('radar', 1500);

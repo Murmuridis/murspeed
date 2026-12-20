@@ -25,10 +25,12 @@ class Blip {
 
 /// Заправка в зоне радара.
 class FuelBlip {
-  FuelBlip(this.station, this.dist, this.rel);
+  FuelBlip(this.station, this.dist, this.rel, {this.tier, this.best = false});
   final Station station;
   final double dist; // м
   final double rel; // градусы относительно курса
+  final int? tier; // 1 — дёшево, 2 — средне, 3 — дорого (среди заправок округи)
+  final bool best; // самая дешёвая на радаре
 }
 
 class DriveController extends ChangeNotifier {
@@ -329,22 +331,47 @@ class DriveController extends ChangeNotifier {
   }
 
   void _updateFuel(Position p) {
+    if (!settings.fuelOnRoad) {
+      fuelBlips = [];
+      fuel = null;
+      fuelDist = null;
+      return;
+    }
     final hd = heading;
     final range = radarRange;
-    final out = <FuelBlip>[];
+    // пороги «дёшево / средне / дорого» — по третям цен загруженной округи
+    final prices = [for (final s in _st) if (s.price != null) s.price!]..sort();
+    int? tierOf(double? v) {
+      if (v == null || prices.length < 3) return null;
+      final t1 = prices[(prices.length / 3).floor()], t2 = prices[(prices.length * 2 / 3).floor()];
+      return v <= t1 ? 1 : (v <= t2 ? 2 : 3);
+    }
+
+    final raw = <(Station, double, double)>[];
     Station? best;
     var bestD = double.infinity;
     for (final s in _st) {
       final d = distanceM(p.latitude, p.longitude, s.lat, s.lng);
       if (d > math.max(range, fuelWarnM)) continue;
       final brg = bearingDeg(p.latitude, p.longitude, s.lat, s.lng);
-      if (d <= range) out.add(FuelBlip(s, d, brg - (hd ?? 0)));
+      if (d <= range) raw.add((s, d, brg - (hd ?? 0)));
       if (d <= fuelWarnM && (hd == null || angleDiff(brg, hd) <= 50) && d < bestD) {
         bestD = d;
         best = s;
       }
     }
-    fuelBlips = out;
+    double? cheapest;
+    for (final r in raw) {
+      final v = r.$1.price;
+      if (v != null && (cheapest == null || v < cheapest)) cheapest = v;
+    }
+    var marked = false;
+    fuelBlips = [
+      for (final r in raw)
+        FuelBlip(r.$1, r.$2, r.$3,
+            tier: tierOf(r.$1.price),
+            best: !marked && raw.length > 1 && r.$1.price != null && r.$1.price == cheapest && (marked = true)),
+    ];
     fuel = best;
     fuelDist = best == null ? null : bestD;
   }

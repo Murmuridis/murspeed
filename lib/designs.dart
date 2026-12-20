@@ -574,13 +574,29 @@ class _SpeedArcPainter extends CustomPainter {
 }
 
 class RadarBlip {
-  const RadarBlip(this.rel, this.dist, this.color, this.target, {this.fuel = false, this.label});
+  const RadarBlip(this.rel, this.dist, this.color, this.target,
+      {this.fuel = false, this.label, this.price, this.tier, this.best = false, this.ref});
   final double rel; // угол относительно курса, градусы
   final double dist; // метры
   final Color color;
   final bool target;
   final bool fuel; // заправка, а не камера
   final String? label; // для заправки: марка и цена
+  final double? price; // цена E10, €
+  final int? tier; // 1 — дёшево, 2 — средне, 3 — дорого
+  final bool best; // самая дешёвая на радаре
+  final Object? ref; // заправка (Station) — для навигации
+
+  /// Цвет цены по уровню.
+  static Color tierColor(int? t) => switch (t) {
+        1 => const Color(0xFF39E56F),
+        2 => const Color(0xFFFFC400),
+        3 => const Color(0xFFFF5252),
+        _ => const Color(0xFFB0BEC5),
+      };
+
+  /// «1,899 €» или null.
+  String? get priceText => price == null ? null : '${price!.toStringAsFixed(3).replaceAll('.', ',')} €';
 
   static const fuelColor = Color(0xFF2E9BFF);
 }
@@ -700,7 +716,7 @@ class _RadarPainter extends CustomPainter {
       if (dy > 0.05) continue; // за спиной не показываем
       final rr = big * (b.dist / range);
       final p = ctr + Offset(math.sin(a), dy) * rr;
-      final bc = b.fuel ? RadarBlip.fuelColor : (mode == 3 ? (b.target ? const Color(0xFF39FF7A) : Colors.white) : b.color);
+      final bc = b.fuel ? (b.tier == null ? RadarBlip.fuelColor : RadarBlip.tierColor(b.tier)) : (mode == 3 ? (b.target ? const Color(0xFF39FF7A) : Colors.white) : b.color);
       final rad = (b.target ? 13.0 : 9.0) * k;
       c.drawCircle(p, rad, Paint()..color = bc.withValues(alpha: 0.25));
       c.drawCircle(

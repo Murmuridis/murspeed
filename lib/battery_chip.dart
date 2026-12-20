@@ -74,8 +74,10 @@ class _BatteryChipState extends State<BatteryChip> {
                 : (big ? const Color(0xFF00E600) : Colors.white54);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(_icon(l, charging), size: big ? 28 : 18, color: color),
-      SizedBox(width: big ? 4 : 2),
-      Text('$l%', style: TextStyle(fontSize: big ? 17 : 13, color: big ? Colors.white : color)),
+      if (!big) ...[
+        const SizedBox(width: 2),
+        Text('$l%', style: TextStyle(fontSize: 13, color: color)),
+      ],
     ]);
   }
 }

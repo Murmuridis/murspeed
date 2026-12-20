@@ -96,8 +96,11 @@ void main() {
     final st = Station(
         id: 'f1', c: 'NL', name: 'Tankstation', brand: 'Shell', addr: '', lat: 0, lng: 0, price: 1.899,
         fuel: 'e10', exact: true, src: 'demo', upd: null, dist: 0.8, open: true);
+    final st2 = Station(
+        id: 'f2', c: 'NL', name: 'Tankstation', brand: 'Esso', addr: '', lat: 0, lng: 0, price: 2.049,
+        fuel: 'e10', exact: true, src: 'demo', upd: null, dist: 1.3, open: true);
     ctrl
-      ..fuelBlips = [FuelBlip(st, 800, 12)]
+      ..fuelBlips = [FuelBlip(st, 800, 12, tier: 1, best: true), FuelBlip(st2, 1300, -20, tier: 3)]
       ..fuel = st
       ..fuelDist = 800;
     final upd = UpdateService(settings.prefs);
