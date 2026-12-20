@@ -420,7 +420,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   String _fuelLabel(dynamic s) {
     final name = (s.brand as String).isNotEmpty ? s.brand as String : s.name as String;
     final p = s.price as double?;
-    return p == null ? name : '$name · €${p.toStringAsFixed(3).replaceAll('.', ',')}';
+    return p == null ? name : '$name · €${p.toStringAsFixed(2).replaceAll('.', ',')}';
   }
 
   RadarView _radar(DriveController c) => RadarView(

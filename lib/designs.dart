@@ -595,8 +595,8 @@ class RadarBlip {
         _ => const Color(0xFFB0BEC5),
       };
 
-  /// «1,899 €» или null.
-  String? get priceText => price == null ? null : '${price!.toStringAsFixed(3).replaceAll('.', ',')} €';
+  /// «1,90 €» или null.
+  String? get priceText => price == null ? null : '${price!.toStringAsFixed(2).replaceAll('.', ',')} €';
 
   static const fuelColor = Color(0xFF2E9BFF);
 }
