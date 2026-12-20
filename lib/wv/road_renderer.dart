@@ -8,8 +8,9 @@ import 'wv_theme.dart';
 /// Дорога, горы и точечный рельеф в перспективе. Рисуется кодом каждый кадр;
 /// [phase] — пройденный путь в «клетках» сетки, растёт от GPS-скорости.
 class WvRoadPainter extends CustomPainter {
-  WvRoadPainter(this.phase);
+  WvRoadPainter(this.phase, {this.edge = WvTheme.cyan, this.edge2 = WvTheme.blue});
   final double phase;
+  final Color edge, edge2; // цвет краёв дороги: голубой — чисто, жёлтый/красный — камера
 
   static const _far = 34.0;
 
@@ -142,7 +143,7 @@ class WvRoadPainter extends CustomPainter {
       final sh2 = LinearGradient(
               begin: side < 0 ? Alignment.centerRight : Alignment.centerLeft,
               end: side < 0 ? Alignment.centerLeft : Alignment.centerRight,
-              colors: [WvTheme.cyan.withValues(alpha: 0.0), WvTheme.cyan, WvTheme.blue])
+              colors: [edge.withValues(alpha: 0.0), edge, edge2])
           .createShader(Rect.fromLTWH(side < 0 ? 0 : cx, hy, cx, dy));
       c.drawLine(a, b, Paint()..strokeWidth = 9..shader = sh2..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
       c.drawLine(a, b, Paint()..strokeWidth = 2.6..shader = sh2);
@@ -172,5 +173,5 @@ class WvRoadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(WvRoadPainter o) => o.phase != phase;
+  bool shouldRepaint(WvRoadPainter o) => o.phase != phase || o.edge != edge;
 }

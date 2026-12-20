@@ -16,7 +16,17 @@ class WvTripPanel extends StatelessWidget {
     required this.onTimeTap,
     this.grid = false,
     this.speed,
+    this.alert,
+    this.camLimit,
+    this.speedRed = false,
+    this.speedDim = false,
   });
+  /// Рамка ячейки скорости при приближении к камере.
+  final Color? alert;
+  /// Ограничение камеры — заменяет знак дороги.
+  final int? camLimit;
+  /// Быстрее лимита камеры: цифры красные и мигают ([speedDim] — фаза мигания).
+  final bool speedRed, speedDim;
   /// Если задана — последняя ячейка показывает текущую скорость вместо защиты.
   final double? speed;
   final RadarStats stats;
@@ -72,21 +82,40 @@ class WvTripPanel extends StatelessWidget {
         ),
       );
       final sp = speed;
+      final lim = camLimit ?? d.limit;
+      final red = speedRed || d.over;
       final Widget last = sp == null
           ? guard
           : Expanded(
               flex: 8,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    Text('${sp.round()}',
-                        style: TextStyle(fontFamily: 'Roboto', color: d.over ? WvTheme.danger : WvTheme.text, fontSize: h * 0.62,
-                            fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, height: 1.0)),
-                    SizedBox(width: h * 0.06),
-                    Text(d.unit == 'mph' ? 'mph' : 'км/ч', style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text2, fontSize: h * 0.2)),
-                    if (d.limit != null) ...[SizedBox(width: h * 0.14), limitSign(d.limit, h * 0.56)],
-                  ]),
+              child: Container(
+                margin: EdgeInsets.symmetric(vertical: h * 0.1, horizontal: 4),
+                decoration: alert == null
+                    ? null
+                    : BoxDecoration(
+                        borderRadius: BorderRadius.circular(h * 0.2),
+                        border: Border.all(color: alert!, width: 2.4),
+                        color: alert!.withValues(alpha: 0.12),
+                        boxShadow: [BoxShadow(color: alert!.withValues(alpha: 0.45), blurRadius: 12)],
+                      ),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: h * 0.12),
+                      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                        Opacity(
+                          opacity: speedRed && speedDim ? 0.35 : 1.0,
+                          child: Text('${sp.round()}',
+                              style: TextStyle(fontFamily: 'Roboto', color: red ? WvTheme.danger : WvTheme.text, fontSize: h * 0.56,
+                                  fontWeight: FontWeight.w700, height: 1.0)),
+                        ),
+                        SizedBox(width: h * 0.06),
+                        Text(d.unit == 'mph' ? 'mph' : 'км/ч', style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text2, fontSize: h * 0.2)),
+                        if (lim != null) ...[SizedBox(width: h * 0.14), limitSign(lim, h * 0.52)],
+                      ]),
+                    ),
+                  ),
                 ),
               ),
             );

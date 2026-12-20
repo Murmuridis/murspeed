@@ -44,7 +44,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   double _speed = 0, _heading = 0, _phase = 0.35, _time = 0.9;
   Duration _last = Duration.zero;
   bool _lostNow = false;
-  static bool _clockMode = false; // время: false — поездки, true — текущее (по нажатию)
+  static bool _clockMode = false;
+  Color _edgeCol = WvTheme.cyan; // время: false — поездки, true — текущее (по нажатию)
 
   bool get _lost {
     final s = widget.status;
@@ -77,7 +78,24 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     }
     _phase += _speed / 20 * s; // на 90 км/ч ≈ 4,5 клетки сетки в секунду; на стоянке дорога стоит
     _time += s;
+    final tgt = _alertColor ?? WvTheme.cyan;
+    _edgeCol = Color.lerp(_edgeCol, tgt, 1 - math.exp(-s * 4))!;
     _frame.value++;
+  }
+
+  /// 0 — чисто, 1 — камера впереди, 2 — камера ближе 300 м.
+  int get _alertLevel {
+    final d = widget.d;
+    if (_lost || d.camLabel == null || d.camDist == null) return 0;
+    return d.camDist! <= 300 ? 2 : 1;
+  }
+
+  Color? get _alertColor => switch (_alertLevel) { 1 => WvTheme.warn, 2 => WvTheme.danger, _ => null };
+
+  /// Быстрее лимита камеры.
+  bool get _overCam {
+    final m = widget.d.camMax;
+    return _alertLevel > 0 && m != null && _speed > m + 2;
   }
 
   @override
@@ -91,6 +109,10 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
       valueListenable: _frame,
       builder: (context, _, __) => WvTripPanel(
         speed: _speed,
+        alert: _alertColor,
+        camLimit: _alertLevel > 0 ? widget.d.camMax : null,
+        speedRed: _overCam,
+        speedDim: (_time * 3).floor().isEven,
         stats: widget.stats,
         d: widget.d,
         protection: widget.status.protection,
@@ -152,8 +174,56 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     ]);
   }
 
+  /// Плашка приближения к камере: тип, расстояние, лимит, полоска до камеры.
+  Widget _camBanner(double h) {
+    final d = widget.d;
+    final col = _alertColor;
+    if (col == null) return const SizedBox.shrink();
+    final dist = d.camDist!;
+    final dt = dist >= 1000 ? '${(dist / 1000).toStringAsFixed(1)} км' : '${(dist / 10).round() * 10} м';
+    final fs = (h * 0.075).clamp(16.0, 34.0);
+    return Center(
+      child: Container(
+        padding: EdgeInsets.fromLTRB(fs * 0.5, fs * 0.3, fs * 0.6, fs * 0.3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(fs * 0.7),
+          color: const Color(0xFF05101C).withValues(alpha: 0.9),
+          border: Border.all(color: col, width: 2),
+          boxShadow: [BoxShadow(color: col.withValues(alpha: 0.4), blurRadius: 16)],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              padding: EdgeInsets.all(fs * 0.22),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: col),
+              child: Icon(d.camPolice ? Icons.local_police : Icons.photo_camera, color: Colors.black, size: fs * 0.9),
+            ),
+            SizedBox(width: fs * 0.4),
+            Text(d.camLabel!, style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: fs * 0.62, fontWeight: FontWeight.w500)),
+            SizedBox(width: fs * 0.5),
+            Text(dt, style: TextStyle(fontFamily: 'Roboto', color: col, fontSize: fs * 1.15, fontWeight: FontWeight.w700, height: 1.0)),
+            if (d.camMax != null) ...[SizedBox(width: fs * 0.5), limitSign(d.camMax, fs * 1.5)],
+          ]),
+          SizedBox(height: fs * 0.25),
+          SizedBox(
+            width: fs * 9,
+            height: fs * 0.18,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(fs),
+              child: Stack(children: [
+                Positioned.fill(child: Container(color: Colors.white.withValues(alpha: 0.12))),
+                FractionallySizedBox(widthFactor: (1 - d.camFrac).clamp(0.02, 1.0), child: Container(color: col)),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   /// Плашка состояния GPS (скорость теперь в нижней панели).
   Widget _noteView(double h) {
+    if (_alertLevel > 0) return _camBanner(h);
     final st = widget.status;
     String? note;
     Color col = WvTheme.warn;
@@ -195,7 +265,10 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     final blips = _lost ? const <RadarBlip>[] : widget.blips;
     final cw = h * 0.34, ch = h * 0.24;
     return Stack(clipBehavior: Clip.hardEdge, children: [
-      Positioned.fill(child: CustomPaint(painter: WvRoadPainter(_phase))),
+      Positioned.fill(
+          child: CustomPaint(
+              painter: WvRoadPainter(_phase,
+                  edge: _edgeCol, edge2: _alertLevel == 0 ? WvTheme.blue : Color.lerp(_edgeCol, Colors.black, 0.25)!))),
       Positioned.fill(
           child: CustomPaint(painter: WvRadarPainter(layer: 0, range: widget.range, t: _time, blips: blips, pulse: widget.animate))),
       if (middle != null) middle,
@@ -209,7 +282,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         final w = b.maxWidth, h = b.maxHeight;
         final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
-          Positioned.fill(child: _roadStack(w, h, middle: Positioned(left: 0, right: 0, top: h * 0.04, child: _noteView(h)))),
+          Positioned.fill(child: _roadStack(w, h)),
+          Positioned(left: w * 0.03, top: h * 0.04, child: _noteView(h)),
           Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
         ]);
       });
