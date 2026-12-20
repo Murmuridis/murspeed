@@ -274,7 +274,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                   blips: [
                     for (final b in c.blips)
                       RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind),
-                          b.hazard.id == c.target?.id)
+                          b.hazard.id == c.target?.id),
+                    ..._fuelBlips(c),
                   ],
                   stats: RadarStats(
                     avg:
@@ -397,7 +398,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       range: c.radarRange,
       blips: [
         for (final b in c.blips)
-          RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind), b.hazard.id == c.target?.id)
+          RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind), b.hazard.id == c.target?.id),
+        ..._fuelBlips(c),
       ],
       stats: RadarStats(
         avg: '${(c.tripAvg * k).round()} ${s.mph ? 'mph' : 'км/ч'}',
@@ -406,6 +408,18 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
         time: '${two(now.hour)}:${two(now.minute)}',
       ),
     );
+  }
+
+  /// Заправки для радаров: синие метки с колонкой; подпись — марка и цена.
+  List<RadarBlip> _fuelBlips(DriveController c) => [
+        for (final f in c.fuelBlips)
+          RadarBlip(f.rel, f.dist, RadarBlip.fuelColor, false, fuel: true, label: _fuelLabel(f.station)),
+      ];
+
+  String _fuelLabel(dynamic s) {
+    final name = (s.brand as String).isNotEmpty ? s.brand as String : s.name as String;
+    final p = s.price as double?;
+    return p == null ? name : '$name · €${p.toStringAsFixed(3).replaceAll('.', ',')}';
   }
 
   RadarView _radar(DriveController c) => RadarView(
@@ -756,6 +770,32 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   Widget _hazardBlock(DriveController c) {
     final h = c.target;
     final d = c.targetDist;
+    if ((h == null || d == null) && c.fuel != null && c.fuelDist != null) {
+      final fd = c.fuelDist!;
+      const fc = RadarBlip.fuelColor;
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: fc.withValues(alpha: 0.12),
+          border: Border.all(color: fc, width: 3),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.local_gas_station, color: fc, size: 30),
+              SizedBox(width: 8),
+              Text('Заправка', style: TextStyle(fontSize: 22, color: fc, fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 6),
+            Text(fd >= 1000 ? '${(fd / 1000).toStringAsFixed(1)} км' : '${(fd / 10).round() * 10} м',
+                style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: Colors.white)),
+            Text(_fuelLabel(c.fuel), style: const TextStyle(fontSize: 18, color: Colors.white70)),
+          ]),
+        ),
+      );
+    }
     if (h == null || d == null) {
       return Container(
         decoration: BoxDecoration(

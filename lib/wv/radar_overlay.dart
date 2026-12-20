@@ -58,7 +58,7 @@ class WvRadarPainter extends CustomPainter {
       if (math.cos(ang) < -0.05) continue;
       final f = (b.dist / range).clamp(0.05, 1.0);
       final g = ctr + Offset(math.sin(ang) * _rx(f, w), -math.cos(ang) * _ry(f, h) * 0.85);
-      final col = b.target ? WvTheme.danger : WvTheme.warn;
+      final col = b.fuel ? RadarBlip.fuelColor : (b.target ? WvTheme.danger : WvTheme.warn);
       final rad = h * (0.032 + 0.022 * (1 - f)) * (b.target ? 1.15 : 1.0);
       final m = g - Offset(0, rad * 3.4);
 
@@ -87,7 +87,7 @@ class WvRadarPainter extends CustomPainter {
       c.drawCircle(m, rad, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.6..color = col);
       final ic = TextPainter(
         text: TextSpan(
-            text: String.fromCharCode(Icons.photo_camera.codePoint),
+            text: String.fromCharCode((b.fuel ? Icons.local_gas_station : Icons.photo_camera).codePoint),
             style: TextStyle(fontFamily: 'MaterialIcons', fontSize: rad * 1.15, color: WvTheme.text)),
         textDirection: TextDirection.ltr,
       )..layout();

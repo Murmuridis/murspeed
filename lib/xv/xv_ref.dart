@@ -176,7 +176,7 @@ class XvRef extends StatelessWidget {
       final marks = <Widget>[];
       final list = demo
           ? const [RadarBlip(-38, 1000, camYellow, false), RadarBlip(34, 500, camRed, true)]
-          : ([...(status.gpsLost ? const <RadarBlip>[] : blips)]..retainWhere((b) => math.cos(b.rel * math.pi / 180) > 0)..sort((a, b) => a.dist.compareTo(b.dist)));
+          : ([...(status.gpsLost ? const <RadarBlip>[] : blips)]..retainWhere((b) => math.cos(b.rel * math.pi / 180) > 0)..sort((a, b) => a.fuel != b.fuel ? (a.fuel ? 1 : -1) : a.dist.compareTo(b.dist)));
       final placed = <double>[];
       Widget? cardW;
       for (var i = 0; i < list.length && i < 4; i++) {
@@ -199,7 +199,7 @@ class XvRef extends StatelessWidget {
         final red = bl.target;
         marks.add(Positioned(
             left: cx(px) - 70 * k, top: y(py) - 48 * k, width: 140 * k, height: 132 * k,
-            child: GestureDetector(onTap: onMarker == null ? null : () => onMarker!(selected == i ? null : i), child: _Marker(k: k, red: red, dist: bl.dist))));
+            child: GestureDetector(onTap: onMarker == null ? null : () => onMarker!(selected == i ? null : i), child: _Marker(k: k, red: red, dist: bl.dist, fuel: bl.fuel))));
         if (selected == i) {
           final a = ((bl.rel % 360) + 360) % 360;
           final dir = a < 15 || a > 345 ? 'прямо по курсу' : (a < 180 ? 'справа по курсу' : 'слева по курсу');
@@ -210,10 +210,11 @@ class XvRef extends StatelessWidget {
               child: _Glass(k: k, radius: 18, child: Padding(
                 padding: EdgeInsets.all(16 * k),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(d.camLabel ?? 'Камера', style: ts(26, color: red ? camRed : camYellow, w: FontWeight.w600)),
+                  Text(bl.fuel ? 'Заправка' : (d.camLabel ?? 'Камера'), style: ts(26, color: bl.fuel ? RadarBlip.fuelColor : (red ? camRed : camYellow), w: FontWeight.w600)),
+                  if (bl.fuel && (bl.label ?? '').isNotEmpty) ...[SizedBox(height: 6 * k), Text(bl.label!, style: ts(22))],
                   SizedBox(height: 8 * k),
                   Text('${bl.dist.round()} м · $dir', style: ts(24)),
-                  if (d.camMax != null && i == 0) ...[SizedBox(height: 6 * k), Text('Ограничение ${d.camMax} км/ч', style: ts(22, color: const Color(0xFFA9B6C5)))],
+                  if (!bl.fuel && d.camMax != null && i == 0) ...[SizedBox(height: 6 * k), Text('Ограничение ${d.camMax} км/ч', style: ts(22, color: const Color(0xFFA9B6C5)))],
                 ]),
               )),
             ),
@@ -417,18 +418,18 @@ class _ArcPainter extends CustomPainter {
 }
 
 class _Marker extends StatelessWidget {
-  const _Marker({required this.k, required this.red, required this.dist});
+  const _Marker({required this.k, required this.red, required this.dist, this.fuel = false});
   final double k;
-  final bool red;
+  final bool red, fuel;
   final double dist;
   @override
   Widget build(BuildContext context) {
-    final col = red ? XvRef.camRed : XvRef.camYellow;
-    final label = '${dist.round()} м';
+    final col = fuel ? RadarBlip.fuelColor : (red ? XvRef.camRed : XvRef.camYellow);
+    final label = dist >= 1000 ? '${(dist / 1000).toStringAsFixed(1)} км' : '${dist.round()} м';
     return Stack(clipBehavior: Clip.none, children: [
       Positioned(left: 70 * k - 36 * k, top: 48 * k - 36 * k, width: 72 * k, height: 72 * k,
-          child: CustomPaint(painter: _RingPainter(col, red, k))),
-      Positioned(left: 70 * k - 17 * k, top: 48 * k - 15 * k, width: 34 * k, height: 30 * k, child: const FittedBox(child: Icon(Icons.photo_camera, color: Colors.white))),
+          child: CustomPaint(painter: _RingPainter(col, red && !fuel, k, fuel: fuel))),
+      Positioned(left: 70 * k - 17 * k, top: 48 * k - 15 * k, width: 34 * k, height: 30 * k, child: FittedBox(child: Icon(fuel ? Icons.local_gas_station : Icons.photo_camera, color: Colors.white))),
       Positioned(
         left: 0, right: 0, top: 84 * k, height: 39 * k,
         child: Center(
@@ -436,7 +437,7 @@ class _Marker extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 11 * k),
             height: 38 * k,
             decoration: BoxDecoration(
-              color: red ? const Color(0xFF2A0608).withValues(alpha: 0.9) : const Color(0xFF14100A).withValues(alpha: 0.88),
+              color: fuel ? const Color(0xFF06182A).withValues(alpha: 0.9) : (red ? const Color(0xFF2A0608).withValues(alpha: 0.9) : const Color(0xFF14100A).withValues(alpha: 0.88)),
               borderRadius: BorderRadius.circular(19 * k),
               border: Border.all(color: col, width: 2.2 * k),
               boxShadow: [BoxShadow(color: col.withValues(alpha: 0.45), blurRadius: 8 * k)],
@@ -451,15 +452,15 @@ class _Marker extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.col, this.fill, this.k);
+  _RingPainter(this.col, this.fill, this.k, {this.fuel = false});
   final Color col;
-  final bool fill;
+  final bool fill, fuel;
   final double k;
   @override
   void paint(Canvas c, Size s) {
     final ctr = s.center(Offset.zero), r = s.width / 2 - 3 * k;
     c.drawCircle(ctr, r + 4 * k, Paint()..color = col.withValues(alpha: 0.55)..maskFilter = MaskFilter.blur(BlurStyle.normal, 9 * k));
-    c.drawCircle(ctr, r, Paint()..shader = RadialGradient(colors: fill ? [const Color(0xFF7A0A10), const Color(0xFFC0141C)] : [const Color(0xFF2A2210), const Color(0xFF5A4410)]).createShader(Rect.fromCircle(center: ctr, radius: r)));
+    c.drawCircle(ctr, r, Paint()..shader = RadialGradient(colors: fuel ? [const Color(0xFF0A2A4A), const Color(0xFF1560A8)] : (fill ? [const Color(0xFF7A0A10), const Color(0xFFC0141C)] : [const Color(0xFF2A2210), const Color(0xFF5A4410)])).createShader(Rect.fromCircle(center: ctr, radius: r)));
     c.drawCircle(ctr, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 4.5 * k..color = col);
   }
 

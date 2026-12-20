@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:murspeed/alerts.dart';
 import 'package:murspeed/camera_store.dart';
 import 'package:murspeed/drive.dart';
+import 'package:murspeed/fuel_api.dart';
 import 'package:murspeed/main.dart';
 import 'package:murspeed/models.dart';
 import 'package:murspeed/settings.dart';
@@ -86,6 +87,13 @@ void main() {
       ..targetDist = 420
       ..tripKm = 12.4
       ..lastFixAt = DateTime.now();
+    final st = Station(
+        id: 'f1', c: 'NL', name: 'Tankstation', brand: 'Shell', addr: '', lat: 0, lng: 0, price: 1.899,
+        fuel: 'e10', exact: true, src: 'demo', upd: null, dist: 0.8, open: true);
+    ctrl
+      ..fuelBlips = [FuelBlip(st, 800, 12)]
+      ..fuel = st
+      ..fuelDist = 800;
     final upd = UpdateService(settings.prefs);
     XvSettings.demo = false;
 
@@ -125,6 +133,16 @@ void main() {
       await shot('layout_${n}_land');
       tester.view.physicalSize = const Size(1080, 2340);
       await shot('layout_${n}_port');
+    }
+    // только заправка впереди, камер нет
+    ctrl
+      ..blips = []
+      ..target = null
+      ..targetDist = null;
+    tester.view.physicalSize = const Size(2340, 1080);
+    for (final l in [0, 6, 10, 11]) {
+      settings.put('layout', l);
+      await shot('fuel_${l.toString().padLeft(2, '0')}');
     }
     await tester.pumpWidget(const SizedBox());
   });

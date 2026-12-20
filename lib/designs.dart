@@ -574,11 +574,15 @@ class _SpeedArcPainter extends CustomPainter {
 }
 
 class RadarBlip {
-  const RadarBlip(this.rel, this.dist, this.color, this.target);
+  const RadarBlip(this.rel, this.dist, this.color, this.target, {this.fuel = false, this.label});
   final double rel; // угол относительно курса, градусы
   final double dist; // метры
   final Color color;
   final bool target;
+  final bool fuel; // заправка, а не камера
+  final String? label; // для заправки: марка и цена
+
+  static const fuelColor = Color(0xFF2E9BFF);
 }
 
 class RadarStats {
@@ -696,7 +700,7 @@ class _RadarPainter extends CustomPainter {
       if (dy > 0.05) continue; // за спиной не показываем
       final rr = big * (b.dist / range);
       final p = ctr + Offset(math.sin(a), dy) * rr;
-      final bc = mode == 3 ? (b.target ? const Color(0xFF39FF7A) : Colors.white) : b.color;
+      final bc = b.fuel ? RadarBlip.fuelColor : (mode == 3 ? (b.target ? const Color(0xFF39FF7A) : Colors.white) : b.color);
       final rad = (b.target ? 13.0 : 9.0) * k;
       c.drawCircle(p, rad, Paint()..color = bc.withValues(alpha: 0.25));
       c.drawCircle(
@@ -706,7 +710,15 @@ class _RadarPainter extends CustomPainter {
             ..color = bc
             ..style = PaintingStyle.stroke
             ..strokeWidth = (b.target ? 3 : 2) * k);
-      c.drawCircle(p, 3.5 * k, Paint()..color = Colors.white);
+      if (b.fuel) {
+        final ic = TextPainter(
+            text: TextSpan(text: String.fromCharCode(Icons.local_gas_station.codePoint), style: TextStyle(fontFamily: 'MaterialIcons', fontSize: rad * 1.3, color: Colors.white)),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        ic.paint(c, p - Offset(ic.width / 2, ic.height / 2));
+      } else {
+        c.drawCircle(p, 3.5 * k, Paint()..color = Colors.white);
+      }
     }
     // стрелка автомобиля
     c.drawPath(

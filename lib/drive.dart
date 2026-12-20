@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'alerts.dart';
 import 'camera_store.dart';
 import 'compass.dart';
+import 'fuel_api.dart';
 import 'models.dart';
 import 'settings.dart';
 import 'sources.dart';
@@ -20,6 +21,14 @@ class Blip {
 
   /// угол относительно курса, градусы (0 = прямо по ходу)
   final double rel;
+}
+
+/// Заправка в зоне радара.
+class FuelBlip {
+  FuelBlip(this.station, this.dist, this.rel);
+  final Station station;
+  final double dist; // м
+  final double rel; // градусы относительно курса
 }
 
 class DriveController extends ChangeNotifier {
@@ -44,6 +53,17 @@ class DriveController extends ChangeNotifier {
   double? targetDist;
   double warnDist = 500;
   List<Blip> blips = [];
+
+  // заправки: те же станции, что во вкладке «Бензин» (сервер MurFuel), обновляются по ходу
+  List<FuelBlip> fuelBlips = [];
+  Station? fuel; // ближайшая заправка впереди
+  double? fuelDist;
+  static const fuelWarnM = 2000.0;
+  List<Station> _st = [];
+  double? _stLat, _stLng;
+  DateTime _stAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _stTry = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _stBusy = false;
   bool muted = false;
   String gpsStatus = 'GPS: ищу…';
   String? fatal;
@@ -213,6 +233,7 @@ class DriveController extends ChangeNotifier {
 
     _evaluate(p);
     _updateBlips(p);
+    _fuelTick(p);
     _overspeed();
     notifyListeners();
   }
@@ -284,6 +305,48 @@ class DriveController extends ChangeNotifier {
       out.add(Blip(h, dist, bearingDeg(p.latitude, p.longitude, h.lat, h.lon) - hd));
     }
     blips = out;
+  }
+
+  void _fuelTick(Position p) {
+    final now = DateTime.now();
+    final stale = _stLat == null ||
+        distanceM(p.latitude, p.longitude, _stLat!, _stLng!) > 3000 ||
+        now.difference(_stAt).inMinutes >= 20;
+    if (stale && !_stBusy && now.difference(_stTry).inSeconds >= 60) {
+      _stBusy = true;
+      _stTry = now;
+      Api.stations(p.latitude, p.longitude, 6, 'e10').then((r) {
+        _st = r.stations;
+        _stLat = p.latitude;
+        _stLng = p.longitude;
+        _stAt = DateTime.now();
+        final cur = pos;
+        if (cur != null) _updateFuel(cur);
+        notifyListeners();
+      }).catchError((_) {}).whenComplete(() => _stBusy = false);
+    }
+    _updateFuel(p);
+  }
+
+  void _updateFuel(Position p) {
+    final hd = heading;
+    final range = radarRange;
+    final out = <FuelBlip>[];
+    Station? best;
+    var bestD = double.infinity;
+    for (final s in _st) {
+      final d = distanceM(p.latitude, p.longitude, s.lat, s.lng);
+      if (d > math.max(range, fuelWarnM)) continue;
+      final brg = bearingDeg(p.latitude, p.longitude, s.lat, s.lng);
+      if (d <= range) out.add(FuelBlip(s, d, brg - (hd ?? 0)));
+      if (d <= fuelWarnM && (hd == null || angleDiff(brg, hd) <= 50) && d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    fuelBlips = out;
+    fuel = best;
+    fuelDist = best == null ? null : bestD;
   }
 
   void _overspeed() {

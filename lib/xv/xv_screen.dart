@@ -351,7 +351,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       ]);
 
   Widget _cameraList() {
-    final list = [...widget.blips]..sort((a, b) => a.dist.compareTo(b.dist));
+    final list = widget.blips.where((b) => !b.fuel).toList()..sort((a, b) => a.dist.compareTo(b.dist));
     if (list.isEmpty || _lost) {
       return const Padding(padding: EdgeInsets.fromLTRB(12, 4, 12, 10), child: Text('Рядом камер нет', style: TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13)));
     }
