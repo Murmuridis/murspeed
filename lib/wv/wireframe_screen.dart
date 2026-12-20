@@ -161,7 +161,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             valueListenable: _frame,
             builder: (context, _, __) => Stack(children: [
               Positioned(left: 0, right: 0, bottom: 0, height: sceneH, child: _roadStack(mw, sceneH)),
-              Positioned(left: 0, right: 0, top: 8, child: _noteView(mh)),
+              Positioned(left: 0, right: 0, top: 8, child: Center(child: _noteView(mh, mw - 16))),
               Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
             ]),
           );
@@ -175,14 +175,17 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   }
 
   /// Плашка приближения к камере: тип, расстояние, лимит, полоска до камеры.
-  Widget _camBanner(double h) {
+  Widget _camBanner(double h, double maxW) {
     final d = widget.d;
     final col = _alertColor;
     if (col == null) return const SizedBox.shrink();
     final dist = d.camDist!;
     final dt = dist >= 1000 ? '${(dist / 1000).toStringAsFixed(1)} км' : '${(dist / 10).round() * 10} м';
     final fs = (h * 0.075).clamp(16.0, 34.0);
-    return Center(
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxW),
+      child: FittedBox(
+      fit: BoxFit.scaleDown,
       child: Container(
         padding: EdgeInsets.fromLTRB(fs * 0.5, fs * 0.3, fs * 0.6, fs * 0.3),
         decoration: BoxDecoration(
@@ -218,12 +221,12 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
           ),
         ]),
       ),
-    );
+    ));
   }
 
   /// Плашка состояния GPS (скорость теперь в нижней панели).
-  Widget _noteView(double h) {
-    if (_alertLevel > 0) return _camBanner(h);
+  Widget _noteView(double h, double maxW) {
+    if (_alertLevel > 0) return _camBanner(h, maxW);
     final st = widget.status;
     String? note;
     Color col = WvTheme.warn;
@@ -283,7 +286,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(child: _roadStack(w, h)),
-          Positioned(left: w * 0.03, top: h * 0.04, child: _noteView(h)),
+          Positioned(left: w * 0.03, top: h * 0.04, child: _noteView(h, w * 0.4)),
           Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
         ]);
       });
