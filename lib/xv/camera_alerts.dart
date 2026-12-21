@@ -9,9 +9,10 @@ import '../designs.dart';
 /// Один маркер на камеру; цвет меняется по дистанции: ≤1500 м голубой, ≤1000 м янтарный, ≤500 м красный.
 /// После проезда камера плавно исчезает. Не больше трёх маркеров одновременно.
 class CameraAlertOverlay extends StatefulWidget {
-  const CameraAlertOverlay({super.key, required this.blips, this.lost = false});
+  const CameraAlertOverlay({super.key, required this.blips, this.lost = false, this.instant = false});
   final List<RadarBlip> blips; // реальные камеры (заправки отбрасываются)
   final bool lost;
+  final bool instant; // без анимации появления (снимки прототипа)
 
   static const blue = Color(0xFF42C8E8);
   static const amber = Color(0xFFF2B84B);
@@ -112,6 +113,7 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
       height: h,
       child: _Fade(
         visible: visible,
+        instant: widget.instant,
         child: AnimatedScale(
           scale: scale,
           alignment: Alignment.bottomCenter,
@@ -129,8 +131,8 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
 
 /// Появление 250 мс, исчезновение 400 мс.
 class _Fade extends StatefulWidget {
-  const _Fade({required this.visible, required this.child});
-  final bool visible;
+  const _Fade({required this.visible, required this.child, this.instant = false});
+  final bool visible, instant;
   final Widget child;
   @override
   State<_Fade> createState() => _FadeState();
@@ -141,6 +143,7 @@ class _FadeState extends State<_Fade> {
   @override
   void initState() {
     super.initState();
+    if (widget.instant) _o = widget.visible ? 1 : 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _o = widget.visible ? 1 : 0);
     });

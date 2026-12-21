@@ -74,6 +74,7 @@ class NordicDashboard extends StatelessWidget {
               ? const [RadarBlip(-26, 1400, Colors.white, false, id: 'd1'), RadarBlip(8, 900, Colors.white, false, id: 'd2'), RadarBlip(30, 350, Colors.white, true, id: 'd3')]
               : blips,
           lost: !demo && status.gpsLost,
+          instant: demo,
         )),
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection)),
         if (overlay != null) Positioned(left: W * 0.03, top: H * 0.12, width: math.max(260.0, W * 0.25), child: overlay!),
