@@ -475,6 +475,7 @@ class NordicPortrait extends StatelessWidget {
               portrait: true,
             ),
           ),
+          Positioned(right: W * 0.04 - cd * 0.35, top: sceneTop + H * 0.015 - cd * 0.3, width: cd * 1.7, height: cd * 1.9, child: const _Spot()),
           Positioned(right: W * 0.04, top: sceneTop + H * 0.015, width: cd, height: cd * 1.32, child: NordicCompass(heading: heading)),
           Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection)),
           if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
