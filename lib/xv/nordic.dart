@@ -338,7 +338,7 @@ class _Pin extends StatelessWidget {
   }
 }
 
-/// Нижняя панель: ровно три блока — средняя скорость, путь, защита.
+/// Нижняя панель: средняя скорость, путь, текущее время, защита.
 class NordicBottomBar extends StatelessWidget {
   const NordicBottomBar({super.key, required this.stats, required this.protection});
   final RadarStats stats;
@@ -378,6 +378,8 @@ class NordicBottomBar extends StatelessWidget {
               cell(Icons.speed, 'Средняя скорость', stats.avg),
               div(),
               cell(Icons.route_outlined, 'Путь', stats.path),
+              div(),
+              cell(Icons.schedule, 'Время', stats.time),
               div(),
               Expanded(
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [

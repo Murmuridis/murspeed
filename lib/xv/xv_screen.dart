@@ -201,7 +201,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               scene: _journey(),
               d: widget.d,
               blips: widget.blips,
-              stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '') : widget.stats,
+              stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '18:42') : widget.stats,
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
               heading: XvSettings.demo ? 0 : _heading,
