@@ -126,6 +126,11 @@ void main() {
     tester.view.physicalSize = const Size(1672, 941); // формат эталона 16:9
     await shot('xmas_ref', screen(5, data(speed: 90)));
     await shot('nordic', screen(6, data(speed: 90)));
+    tester.view.physicalSize = const Size(1080, 2340);
+    await shot('nordic_p', screen(6, data(speed: 90)));
+    tester.view.physicalSize = const Size(1080, 1920);
+    await shot('nordic_p916', screen(6, data(speed: 90)));
+    tester.view.physicalSize = const Size(1672, 941);
     for (final k in [7, 9]) {
       XvSettings.clockOverride = 16.0 * k + 1;
       await shot('nordic_bg${k + 1}', screen(6, data(speed: 90)));

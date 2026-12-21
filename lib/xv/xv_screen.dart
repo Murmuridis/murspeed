@@ -193,6 +193,23 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     return Container(
       color: widget.alarm ? const Color(0xFF1A0000) : XvTheme.shadow,
       child: LayoutBuilder(builder: (context, b) {
+        if (b.maxHeight > b.maxWidth && widget.nordic) {
+          return ValueListenableBuilder<int>(
+            valueListenable: _frame,
+            builder: (context, _, __) => NordicPortrait(
+              scene: _journey(),
+              topBar: _nordicTop(),
+              overlay: _nordicOverlay(),
+              d: widget.d,
+              blips: widget.blips,
+              stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '18:42') : widget.stats,
+              status: widget.status,
+              speed: XvSettings.demo ? widget.d.speed : _speed,
+              heading: XvSettings.demo ? 257 : _heading,
+              demo: XvSettings.demo,
+            ),
+          );
+        }
         if (b.maxHeight > b.maxWidth) return _portrait(b);
         if (widget.nordic) {
           return ValueListenableBuilder<int>(
@@ -208,21 +225,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               camCount: XvSettings.demo ? '32 103' : _camCount(widget.status.camText),
               demo: XvSettings.demo,
               // верхняя строка как в прошлом дизайне: снежинка и только значки
-              topBar: Row(children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _menu = _menu == 2 ? -1 : 2),
-                  child: Padding(padding: const EdgeInsets.only(right: 6), child: Image.asset('assets/xv/snowflake.png', height: 34)),
-                ),
-                Expanded(child: radarStatusBar(widget.status, camIcon: true)),
-              ]),
-              overlay: _menu == 2
-                  ? Material(
-                      color: const Color(0xEE0A1A33),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: _christmasOptions()),
-                    )
-                  : null,
+              topBar: _nordicTop(),
+              overlay: _nordicOverlay(),
             ),
           );
         }
@@ -284,6 +288,24 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 10), child: SizedBox(height: panelH, child: _panel(grid: true))),
     ]);
   }
+
+  /// Верхняя строка Nordic: снежинка и значки, как в прошлом дизайне.
+  Widget _nordicTop() => Row(children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _menu = _menu == 2 ? -1 : 2),
+          child: Padding(padding: const EdgeInsets.only(right: 6), child: Image.asset('assets/xv/snowflake.png', height: 34)),
+        ),
+        Expanded(child: radarStatusBar(widget.status, camIcon: true)),
+      ]);
+
+  Widget? _nordicOverlay() => _menu == 2
+      ? Material(
+          color: const Color(0xEE0A1A33),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: _christmasOptions()),
+        )
+      : null;
 
   /// «Камеры: 32103» → «32 103».
   static String _camCount(String t) {

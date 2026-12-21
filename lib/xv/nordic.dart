@@ -404,3 +404,128 @@ class NordicBottomBar extends StatelessWidget {
     });
   }
 }
+
+
+/// Портретная компоновка Nordic Dark (9:16): строка значков, крупная скорость,
+/// пейзаж с маркерами и компасом, нижняя статистика 2×2.
+class NordicPortrait extends StatelessWidget {
+  const NordicPortrait({
+    super.key,
+    required this.scene,
+    required this.topBar,
+    required this.d,
+    required this.blips,
+    required this.stats,
+    required this.status,
+    required this.speed,
+    required this.heading,
+    this.demo = false,
+    this.overlay,
+  });
+  final Widget scene, topBar;
+  final DesignData d;
+  final List<RadarBlip> blips;
+  final RadarStats stats;
+  final RadarStatus status;
+  final double speed, heading;
+  final bool demo;
+  final Widget? overlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    return Container(
+      color: NordicTheme.hud,
+      padding: EdgeInsets.only(top: pad.top, bottom: pad.bottom),
+      child: LayoutBuilder(builder: (context, b) {
+        final W = b.maxWidth, H = b.maxHeight;
+        final sceneTop = H * 0.23, sceneH = H * 0.59;
+        final cd = math.min(W * 0.27, 140.0);
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          // пейзаж: кадрирование по центру, края плавно уходят в тёмный фон
+          Positioned(
+            left: 0,
+            right: 0,
+            top: sceneTop,
+            height: sceneH,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+                stops: [0.0, 0.12, 0.9, 1.0],
+              ).createShader(r),
+              child: ClipRect(child: scene),
+            ),
+          ),
+          Positioned(left: 10, right: 10, top: H * 0.012, height: H * 0.055, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: SizedBox(width: math.max(W - 20, 380), height: 44, child: topBar))),
+          Positioned(left: 0, right: 0, top: H * 0.075, height: H * 0.15, child: NordicSpeed(speed: speed, d: d, lost: !demo && status.gpsLost)),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: sceneTop,
+            height: sceneH,
+            child: CameraAlertOverlay(
+              blips: demo
+                  ? const [RadarBlip(-14, 1450, Colors.white, false, id: 'd1'), RadarBlip(12, 950, Colors.white, false, id: 'd2'), RadarBlip(-4, 420, Colors.white, true, id: 'd3')]
+                  : blips,
+              lost: !demo && status.gpsLost,
+              instant: demo,
+              portrait: true,
+            ),
+          ),
+          Positioned(right: W * 0.04, top: sceneTop + H * 0.015, width: cd, height: cd * 1.32, child: NordicCompass(heading: heading)),
+          Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection)),
+          if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
+        ]);
+      }),
+    );
+  }
+}
+
+class _PortraitStats extends StatelessWidget {
+  const _PortraitStats({required this.stats, required this.protection});
+  final RadarStats stats;
+  final int protection;
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final h = b.maxHeight / 2;
+      final lab = NordicTheme.t(h * 0.24, color: NordicTheme.text2);
+      final val = NordicTheme.t(h * 0.4, w: FontWeight.w600);
+      Widget cell(IconData ic, String l, String v, {Color? ic2}) => Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: h * 0.25),
+              child: Row(children: [
+                Icon(ic, color: ic2 ?? NordicTheme.text, size: h * 0.5),
+                SizedBox(width: h * 0.2),
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l, style: lab, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    SizedBox(height: h * 0.08),
+                    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: val, maxLines: 1)),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+      final pc = protection == 0 ? NordicTheme.ok : (protection == 1 ? NordicTheme.amber : NordicTheme.red);
+      final pt = protection == 0 ? 'Активна' : (protection == 1 ? 'Ограничена' : 'Не работает');
+      Widget hd() => Container(height: 1, color: NordicTheme.line.withValues(alpha: 0.25));
+      Widget vd() => Container(width: 1, margin: EdgeInsets.symmetric(vertical: h * 0.18), color: NordicTheme.line.withValues(alpha: 0.25));
+      return Container(
+        decoration: BoxDecoration(
+          color: NordicTheme.hud.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(h * 0.35),
+          border: Border.all(color: NordicTheme.line.withValues(alpha: 0.3)),
+        ),
+        child: Column(children: [
+          Expanded(child: Row(children: [cell(Icons.speed, 'Ср. скорость', stats.avg), vd(), cell(Icons.route_outlined, 'Путь', stats.path)])),
+          hd(),
+          Expanded(child: Row(children: [cell(Icons.schedule, 'Время', stats.time), vd(), cell(protection == 0 ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined, 'Защита', pt, ic2: pc)])),
+        ]),
+      );
+    });
+  }
+}

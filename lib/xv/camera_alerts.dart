@@ -12,7 +12,8 @@ import '../fuel_nav.dart';
 /// Один маркер на камеру; цвет меняется по дистанции: ≤1500 м голубой, ≤1000 м янтарный, ≤500 м красный.
 /// После проезда камера плавно исчезает. Не больше трёх маркеров одновременно.
 class CameraAlertOverlay extends StatefulWidget {
-  const CameraAlertOverlay({super.key, required this.blips, this.lost = false, this.instant = false});
+  const CameraAlertOverlay({super.key, required this.blips, this.lost = false, this.instant = false, this.portrait = false});
+  final bool portrait; // узкая вертикальная зона дороги
   final List<RadarBlip> blips; // реальные камеры (заправки отбрасываются)
   final bool lost;
   final bool instant; // без анимации появления (снимки прототипа)
@@ -75,6 +76,8 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
     }
   }
 
+  double _base(double W, double H) => widget.portrait ? math.min(H * 0.085, W * 0.12) : H * 0.095;
+
   /// Место в перспективе дороги: дальние выше и ближе к центру, ближние ниже и в сторону.
   static (double, double) _place(RadarBlip b) {
     final f = (b.dist / CameraAlertOverlay.maxDist).clamp(0.0, 1.0); // 1 — далеко
@@ -89,15 +92,22 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
     return LayoutBuilder(builder: (context, c) {
       final W = c.maxWidth, H = c.maxHeight;
       final list = _ahead();
-      final placed = <double>[];
+      final placed = <(double, double)>[];
       final children = <Widget>[];
+      final base = _base(W, H);
+      final sepX = base * 2.35 / W, sepY = base * 2.3 / H; // маркеры не налезают друг на друга
+      final maxX = widget.portrait ? 0.86 : 0.82;
       for (final b in list) {
         var (x, y) = _place(b);
         for (final o in placed) {
-          if ((o - x).abs() < 0.11) x = o + (x >= o ? 0.11 : -0.11);
+          if ((o.$1 - x).abs() < sepX && (o.$2 - y).abs() < sepY) x = o.$1 + (x >= o.$1 ? sepX : -sepX);
         }
-        x = x.clamp(0.1, 0.82);
-        placed.add(x);
+        x = x.clamp(1 - maxX, maxX);
+        // не влез по ширине — поднимаем выше по дороге
+        for (final o in placed) {
+          if ((o.$1 - x).abs() < sepX && (o.$2 - y).abs() < sepY) y = o.$2 - sepY;
+        }
+        placed.add((x, y));
         final k = _key(b);
         _last[k] = (x, y);
         children.add(_positioned(k, b, x, y, W, H, visible: true));
@@ -113,7 +123,7 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
   Widget _positioned(String k, RadarBlip b, double x, double y, double W, double H, {required bool visible}) {
     final f = (b.dist / CameraAlertOverlay.maxDist).clamp(0.0, 1.0);
     final scale = 1.0 + 0.10 * (1 - f); // ближе — до +10%
-    final base = H * 0.095; // диаметр круга
+    final base = _base(W, H); // диаметр круга
     final w = base * (b.fuel ? 3.2 : 2.2), h = base * 2.15;
     return AnimatedPositioned(
       key: ValueKey('cam_$k'),
