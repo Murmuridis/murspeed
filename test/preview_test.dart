@@ -88,7 +88,7 @@ void main() {
       ));
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(Scaffold));
-        for (final a in ['assets/xv/bg.jpg', 'assets/xv/deer.png', 'assets/xv/near.png', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/deer.png', 'assets/xv/near.png', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
           await precacheImage(AssetImage(a), ctx);
         }
         await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -125,6 +125,29 @@ void main() {
     XvSettings.demo = true;
     tester.view.physicalSize = const Size(1672, 941); // формат эталона 16:9
     await shot('xmas_ref', screen(5, data(speed: 90)));
+    // демо-ролик смены двух сцен: 7 с путешествия, 24 кадра в секунду
+    {
+      Directory('preview/xv_frames').createSync(recursive: true);
+      for (var f = 0; f < 168; f++) {
+        XvSettings.clockOverride = 12.0 + f / 24;
+        final key = GlobalKey();
+        await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(fontFamily: 'Roboto', brightness: Brightness.dark),
+          home: Scaffold(backgroundColor: Colors.black, body: RepaintBoundary(key: key, child: screen(5, data(speed: 90)))),
+        ));
+        if (f == 0) await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+        await tester.pump();
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+        final bytes = await tester.runAsync(() async {
+          final img = await boundary.toImage(pixelRatio: 2.0);
+          final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+          return bd!.buffer.asUint8List();
+        });
+        File('preview/xv_frames/f${f.toString().padLeft(3, '0')}.png').writeAsBytesSync(bytes!);
+      }
+      XvSettings.clockOverride = null;
+    }
     tester.view.physicalSize = const Size(2340, 1080);
     await shot('xmas', screen(5, data(speed: 90)));
     XvSettings.demo = false;

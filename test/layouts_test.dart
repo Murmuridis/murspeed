@@ -116,7 +116,7 @@ void main() {
       ));
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(DriveScreen));
-        for (final a in ['assets/xv/bg.jpg', 'assets/xv/deer.png', 'assets/xv/near.png', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/deer.png', 'assets/xv/near.png', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
           try {
             await precacheImage(AssetImage(a), ctx);
           } catch (_) {}

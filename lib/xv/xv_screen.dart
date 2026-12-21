@@ -21,6 +21,9 @@ class XvSettings {
   static bool _loaded = false;
   static int? previewMenu; // только для тестовых снимков
   static bool demo = false; // эталонные демо-данные (снимки в CI)
+  static double? clockOverride; // для записи демо-ролика: часы путешествия и время
+  static const sceneSec = 16.0; // показ одной сцены
+  static const fadeSec = 2.5; // плавная смена
   static Future<void> load() async {
     if (_loaded) return;
     try {
@@ -78,7 +81,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
   Duration _last = Duration.zero;
   int _menu = -1;
   int? _sel;
-  double _ph = 0;
+  double _clock = 0; // часы путешествия: идут только в движении
   static bool _clockMode = false;
 
   bool get _lost {
@@ -101,7 +104,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     });
     if (widget.animate) _ticker = createTicker(_tick)..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) XvLayers.load(context, () { if (mounted) setState(() {}); });
+      if (mounted) XvLayers.loadFg(context, () { if (mounted) setState(() {}); });
     });
   }
 
@@ -122,8 +125,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     _dist += math.min(_speed, 120) / 3.6 * s * 0.5;
     _t += s;
     _time += s;
-    // улица наезжает со скоростью: на 90 км/ч цикл около 4 с, на стоянке стоит
-    _ph += math.min(_speed, 130) / 90 * s / 4.0 * (XvSettings.reduced ? 0.5 : 1.0);
+    // путешествие идёт, пока едем; темп сцен от скорости не зависит
+    if (_speed > 3) _clock += s;
     _frame.value++;
   }
 
@@ -216,16 +219,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               menuDetails: details,
               selected: _sel,
               onMarker: (i) => setState(() => _sel = i),
-              scene: CustomPaint(
-                painter: XvLivePainter(
-                  phase: _ph,
-                  t: _t,
-                  gait: XvSettings.deer ? (_speed / 30).clamp(0.0, 1.0) : 0.0,
-                  snow: XvSettings.snow ? (XvSettings.reduced ? 45 : 120) : 0,
-                  lights: XvSettings.lights,
-                  motion: _motion,
-                ),
-              ),
+              scene: _journey(),
             );
           },
         );
@@ -256,6 +250,50 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       ),
       Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 10), child: SizedBox(height: panelH, child: _panel(grid: true))),
     ]);
+  }
+
+  /// Сцена путешествия: какая показывается, какая следующая, смена и приближение.
+  Widget _journey() {
+    const d = XvSettings.sceneSec, x = XvSettings.fadeSec;
+    final n = XvLayers.scenes.length;
+    var clock = XvSettings.clockOverride ?? _clock;
+    var idx = (clock / d).floor();
+    var u = clock - idx * d;
+    final cur = idx % n, next = (idx + 1) % n;
+    XvLayers.keep(context, {cur, next}, () {
+      if (mounted) setState(() {});
+    });
+    // следующая сцена ещё не готова — ждём до начала смены, без пустых кадров
+    if (u > d - x && XvLayers.scene(next) == null && XvSettings.clockOverride == null) {
+      u = d - x;
+      _clock = idx * d + u;
+      clock = _clock;
+    }
+    double blend = 0;
+    if (u > d - x) {
+      final q = ((u - (d - x)) / x).clamp(0.0, 1.0);
+      blend = q * q * (3 - 2 * q); // плавно в начале и в конце
+    }
+    final kb = XvSettings.reduced ? 0.0 : 0.02; // Ken Burns: 100% → 102% за показ сцены
+    final zc = 1 + kb * ((u + x) / (d + x)).clamp(0.0, 1.0);
+    final zn = 1 + kb * (math.max(0.0, u - (d - x)) / (d + x));
+    final t = XvSettings.clockOverride ?? _t;
+    final sp = XvSettings.clockOverride != null ? widget.d.speed : _speed;
+    return CustomPaint(
+      painter: XvLivePainter(
+        cur: cur,
+        next: next,
+        blend: blend,
+        zoomCur: zc,
+        zoomNext: zn,
+        t: t,
+        speed: sp,
+        gait: XvSettings.deer ? (sp / 30).clamp(0.0, 1.0) : 0.0,
+        snow: XvSettings.snow ? (XvSettings.reduced ? 50 : 140) : 0,
+        lights: XvSettings.lights,
+        motion: _motion || XvSettings.clockOverride != null,
+      ),
+    );
   }
 
   // ---------- левая панель: Рождество / Камеры ----------

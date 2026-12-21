@@ -24,6 +24,12 @@ jobs:
           echo "root=$FLUTTER_ROOT"; ls "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts" || true
           flutter test test/preview_test.dart
           flutter test test/layouts_test.dart || echo 'layouts test reported errors'
+          if [ -d preview/xv_frames ]; then
+            which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+            ffmpeg -y -loglevel error -framerate 24 -i preview/xv_frames/f%03d.png -vf "scale=1194:-2" -c:v libx264 -pix_fmt yuv420p -crf 22 preview/xv_journey.mp4
+            cp preview/xv_frames/f000.png preview/xv_j_start.png; cp preview/xv_frames/f084.png preview/xv_j_mid.png; cp preview/xv_frames/f167.png preview/xv_j_end.png
+            rm -rf preview/xv_frames
+          fi
       - name: Publish to branch previews
         run: |
           cp -r preview /tmp/preview
@@ -31,6 +37,7 @@ jobs:
           git checkout --orphan previews
           git rm -rf --quiet . || true
           cp /tmp/preview/*.png .
-          git add *.png
+          cp /tmp/preview/*.mp4 . 2>/dev/null || true
+          git add *.png; git add *.mp4 2>/dev/null || true
           git commit -qm "previews ${{ github.sha }}"
           git push -f origin previews

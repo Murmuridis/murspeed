@@ -271,7 +271,7 @@ class XvRef extends StatelessWidget {
                 imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.clamp),
                 child: ColorFiltered(
                   colorFilter: const ColorFilter.mode(Color(0x66000000), BlendMode.srcATop),
-                  child: Image.asset('assets/xv/bg.jpg', fit: BoxFit.fill),
+                  child: Image.asset('assets/xv/scene01.jpg', fit: BoxFit.fill),
                 ),
               ),
             ),
