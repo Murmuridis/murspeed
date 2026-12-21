@@ -81,21 +81,17 @@ class XvRef extends StatelessWidget {
           child: Align(alignment: Alignment.centerLeft, child: Text(t, style: s, maxLines: 1, softWrap: false)));
 
       // ---------- верхняя строка ----------
+      // ignore: unused_local_variable
       final gpsOk = status.gpsOk;
+      // ignore: unused_local_variable
       final gpsCol = gpsOk ? const Color(0xFF22E04A) : (status.gpsLost ? camRed : camYellow);
+      // ignore: unused_local_variable
       final gpsLabel = gpsOk ? 'GPS: OK' : (status.gpsLost ? 'GPS: нет' : 'GPS: поиск');
       final top = <Widget>[
         Positioned(left: lx(32), top: y(2), width: 86 * k, height: 80 * k, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onMenu(menu == 2 ? -1 : 2), child: Image.asset('assets/xv/snowflake.png', fit: BoxFit.contain))),
-        at(lx(132.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
-        atC(lx(177), 38, 22, 22, DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: gpsCol, boxShadow: [BoxShadow(color: gpsCol.withValues(alpha: 0.6), blurRadius: 6 * k)]))),
-        txtL(lx(203), 38, gpsLabel, ts(30)),
-        at(lx(347.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
-        atC(lx(398), 38, 34, 38, CustomPaint(painter: _DbPainter())),
-        txtL(lx(432), 38, status.camText, ts(27), w: 330),
-        Positioned(left: cx(735), top: y(4), width: 227 * k, height: 66 * k, child: Image.asset('assets/xv/sleigh.png', fit: BoxFit.contain)),
-        Positioned(left: rx(1336), top: y(20), width: 75 * k, height: 37 * k, child: _XvBattery(demo: demo, k: k)),
-        atC(rx(1548), 38, 46, 46, GestureDetector(onTap: status.onFuel, child: FittedBox(child: Icon(Icons.local_gas_station_outlined, color: white)))),
-        atC(rx(1628), 38, 50, 50, GestureDetector(onTap: status.onSettings, child: FittedBox(child: Icon(Icons.settings_outlined, color: white)))),
+        // значки как в Wireframe: приложение (настройки), GPS, защита, Wi-Fi, батарея; справа бензин
+        Positioned(left: lx(125), right: 8, top: y(2), height: math.max(44.0, 80 * k), child: radarStatusBar(status, camIcon: true)),
+        Positioned(left: cx(735), top: y(4), width: 227 * k, height: 66 * k, child: IgnorePointer(child: Image.asset('assets/xv/sleigh.png', fit: BoxFit.contain))),
       ];
 
       // ---------- карточка маршрута ----------
