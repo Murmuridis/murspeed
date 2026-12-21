@@ -274,7 +274,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                   blips: [
                     for (final b in c.blips)
                       RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind),
-                          b.hazard.id == c.target?.id),
+                          b.hazard.id == c.target?.id, id: b.hazard.id),
                     ..._fuelBlips(c),
                   ],
                   stats: RadarStats(
@@ -399,7 +399,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       range: c.radarRange,
       blips: [
         for (final b in c.blips)
-          RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind), b.hazard.id == c.target?.id),
+          RadarBlip(b.rel, b.dist, kindColor(b.hazard.kind), b.hazard.id == c.target?.id, id: b.hazard.id),
         ..._fuelBlips(c),
       ],
       stats: RadarStats(

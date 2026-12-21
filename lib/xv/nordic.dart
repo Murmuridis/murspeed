@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../battery_chip.dart';
 import '../designs.dart';
 import '../radar_family.dart';
+import 'camera_alerts.dart';
 
 /// Christmas Vision · Nordic Monochrome: строгий HUD поверх рождественских сцен.
 /// Зоны заданы в долях экрана (ТЗ, раздел 4). Компоненты независимы от фона.
@@ -67,7 +68,13 @@ class NordicDashboard extends StatelessWidget {
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: math.max(H * 0.06, 44), child: topBar ?? NordicTopBar(status: status, camCount: camCount, demo: demo)),
         Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
         Positioned(left: W * 0.84, top: H * 0.12, width: W * 0.10, height: H * 0.26, child: NordicCompass(heading: heading)),
-        Positioned.fill(child: NordicCameraOverlay(blips: blips, demo: demo, lost: status.gpsLost)),
+        Positioned.fill(
+            child: CameraAlertOverlay(
+          blips: demo
+              ? const [RadarBlip(-26, 1400, Colors.white, false, id: 'd1'), RadarBlip(8, 900, Colors.white, false, id: 'd2'), RadarBlip(30, 350, Colors.white, true, id: 'd3')]
+              : blips,
+          lost: !demo && status.gpsLost,
+        )),
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection)),
         if (overlay != null) Positioned(left: W * 0.03, top: H * 0.12, width: math.max(260.0, W * 0.25), child: overlay!),
       ]);
@@ -263,7 +270,8 @@ class _CompassP extends CustomPainter {
   bool shouldRepaint(_CompassP o) => o.h != h;
 }
 
-/// До двух ближайших реальных камер: красная — ближайшая, янтарная — следующая.
+// ignore: unused_element
+/// (прежний вариант) До двух ближайших реальных камер: красная — ближайшая, янтарная — следующая.
 class NordicCameraOverlay extends StatelessWidget {
   const NordicCameraOverlay({super.key, required this.blips, required this.lost, this.demo = false});
   final List<RadarBlip> blips;

@@ -575,7 +575,7 @@ class _SpeedArcPainter extends CustomPainter {
 
 class RadarBlip {
   const RadarBlip(this.rel, this.dist, this.color, this.target,
-      {this.fuel = false, this.label, this.price, this.tier, this.best = false, this.ref});
+      {this.fuel = false, this.label, this.price, this.tier, this.best = false, this.ref, this.id});
   final double rel; // угол относительно курса, градусы
   final double dist; // метры
   final Color color;
@@ -586,6 +586,7 @@ class RadarBlip {
   final int? tier; // 1 — дёшево, 2 — средне, 3 — дорого
   final bool best; // самая дешёвая на радаре
   final Object? ref; // заправка (Station) — для навигации
+  final String? id; // камера в базе — чтобы маркер был один и тот же
 
   /// Цвет цены по уровню.
   static Color tierColor(int? t) => switch (t) {
