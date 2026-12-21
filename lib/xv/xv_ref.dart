@@ -230,8 +230,11 @@ class XvRef extends StatelessWidget {
       final prot = status.protection;
       final pCol = prot == 0 ? green : (prot == 1 ? camYellow : camRed);
       final pTxt = prot == 0 ? 'Защита\nактивна' : (prot == 1 ? 'Защита\nограничена' : 'Защита\nне работает');
+      // нижняя панель растянута на всю ширину — блоки разносим пропорционально
+      final sx = (rx(1640) - lx(40)) / (1600 * k);
+      double px(double x) => (x - 40) * k * sx;
       Widget block(double iconX, double iconSize, Widget ic, double textX, String label, String value, {VoidCallback? onTap}) => Positioned(
-            left: (iconX - 40 - iconSize / 2) * k, top: 0, width: (textX - iconX + iconSize / 2 + 230) * k, bottom: 0,
+            left: px(iconX) - iconSize / 2 * k, top: 0, width: (textX - iconX + iconSize / 2 + 230) * k, bottom: 0,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
@@ -247,14 +250,14 @@ class XvRef extends StatelessWidget {
         left: lx(40), right: W - rx(1640), top: y(783), height: 132 * k,
         child: _Glass(k: k, radius: 62, frost: true, child: Stack(children: [
           block(160, 88, const CustomPaint(painter: _GaugePainter()), 233, 'Средняя скорость', stats.avg),
-          Positioned(left: (490 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
+          Positioned(left: px(490), top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
           block(597, 72, const CustomPaint(painter: _PathPainter()), 665, 'Путь', stats.path),
-          Positioned(left: (878 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
+          Positioned(left: px(878), top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
           block(973, 72, FittedBox(child: Icon(clockMode ? Icons.schedule : Icons.timer_outlined, color: white)), 1037, clockMode ? 'Сейчас' : 'Время', timeVal, onTap: onTimeTap),
-          Positioned(left: (1232 - 40) * k, top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
-          Positioned(left: (1340 - 40 - 42) * k, top: (845 - 783 - 44) * k, width: 84 * k, height: 88 * k,
+          Positioned(left: px(1232), top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
+          Positioned(left: px(1340) - 42 * k, top: (845 - 783 - 44) * k, width: 84 * k, height: 88 * k,
               child: CustomPaint(painter: _ShieldPainter(pCol, prot == 0))),
-          Positioned(left: (1410 - 40) * k, top: (812 - 783) * k, child: Text(pTxt, style: ts(29, color: pCol).copyWith(height: 1.12))),
+          Positioned(left: px(1340) + 70 * k, top: (812 - 783) * k, child: Text(pTxt, style: ts(29, color: pCol).copyWith(height: 1.12))),
         ])),
       );
 
