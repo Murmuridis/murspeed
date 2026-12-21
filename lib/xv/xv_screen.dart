@@ -365,7 +365,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
         height: 34,
         child: Row(children: [
           const SizedBox(width: 12),
-          Expanded(child: Text(t, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13))),
+          Expanded(child: Text(t, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 14))),
           Transform.scale(
               scale: 0.72,
               child: Switch(
@@ -406,7 +406,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
             child: Row(children: [
               Icon(Icons.videocam, size: 15, color: e.target ? XvTheme.danger : XvTheme.warn),
               const SizedBox(width: 6),
-              Expanded(child: Text(dir(e.rel), style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.text2, fontSize: 13))),
+              Expanded(child: Text(dir(e.rel), style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 14))),
               Text(e.dist >= 1000 ? '${(e.dist / 1000).toStringAsFixed(1)} км' : '${e.dist.round()} м', style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 13, fontWeight: FontWeight.w600)),
             ]),
           ),

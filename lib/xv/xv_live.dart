@@ -100,7 +100,7 @@ class XvLivePainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final sc = math.min(s.width / 1672, s.height / 941);
+    final sc = math.max(s.width / 1672, s.height / 941); // заполняем весь экран
     c.save();
     c.translate((s.width - 1672 * sc) / 2, (s.height - 941 * sc) / 2);
     c.scale(sc);

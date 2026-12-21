@@ -63,10 +63,11 @@ class XvRef extends StatelessWidget {
       final k = math.min(W / refW, H / refH);
       final oy = (H - refH * k) / 2;
       // вся композиция внутри кадра 16:9 по центру; поля по бокам — размытое продолжение сцены
-      final fx = (W - refW * k) / 2;
-      double lx(double x) => fx + x * k;
-      double rx(double x) => fx + x * k;
-      double cx(double x) => fx + x * k;
+      // на весь экран: левые элементы у левого края, правые у правого, центр по центру
+      final fx = 0.0;
+      double lx(double x) => x * k;
+      double rx(double x) => W - (refW - x) * k;
+      double cx(double x) => W / 2 + (x - refW / 2) * k;
       double y(double v) => oy + v * k;
       TextStyle ts(double size, {Color color = white, FontWeight w = FontWeight.w400}) =>
           TextStyle(fontFamily: 'Roboto', fontSize: size * k, color: color, fontWeight: w, height: 1.0);
@@ -258,7 +259,7 @@ class XvRef extends StatelessWidget {
       );
 
       return Stack(clipBehavior: Clip.hardEdge, children: [
-        if (fx > 1 || oy > 1)
+        if (fx > 1)
           Positioned.fill(
             child: RepaintBoundary(
               child: ImageFiltered(
@@ -270,7 +271,7 @@ class XvRef extends StatelessWidget {
               ),
             ),
           ),
-        Positioned(left: fx, top: oy, width: refW * k, height: refH * k, child: ClipRect(child: scene)),
+        Positioned.fill(child: ClipRect(child: scene)),
         ...speedW,
         ...marks,
         compass,
@@ -278,7 +279,7 @@ class XvRef extends StatelessWidget {
         card,
         bottom,
         ...top,
-        if (menuDetails != null) Positioned(left: lx(40), top: y(284), width: 300 * k, child: _Glass(k: k, radius: 18, child: menuDetails!)),
+        if (menuDetails != null) Positioned(left: lx(40), top: y(210), width: math.max(260.0, 420 * k), child: Material(color: const Color(0xEE0A1A33), borderRadius: BorderRadius.circular(16), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: menuDetails!))),
       ]);
     });
   }
