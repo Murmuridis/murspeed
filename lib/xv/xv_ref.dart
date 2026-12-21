@@ -84,7 +84,7 @@ class XvRef extends StatelessWidget {
       final gpsCol = gpsOk ? const Color(0xFF22E04A) : (status.gpsLost ? camRed : camYellow);
       final gpsLabel = gpsOk ? 'GPS: OK' : (status.gpsLost ? 'GPS: нет' : 'GPS: поиск');
       final top = <Widget>[
-        Positioned(left: lx(32), top: y(2), width: 86 * k, height: 80 * k, child: Image.asset('assets/xv/snowflake.png', fit: BoxFit.contain)),
+        Positioned(left: lx(32), top: y(2), width: 86 * k, height: 80 * k, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onMenu(menu == 2 ? -1 : 2), child: Image.asset('assets/xv/snowflake.png', fit: BoxFit.contain))),
         at(lx(132.5), y(18), 1.5, 44, Container(color: white.withValues(alpha: 0.45))),
         atC(lx(177), 38, 22, 22, DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: gpsCol, boxShadow: [BoxShadow(color: gpsCol.withValues(alpha: 0.6), blurRadius: 6 * k)]))),
         txtL(lx(203), 38, gpsLabel, ts(30)),
@@ -137,6 +137,7 @@ class XvRef extends StatelessWidget {
       }
 
       Widget div(double yy) => Positioned(left: 22 * k, right: 22 * k, top: (yy - 284) * k, height: 1.2 * k, child: Container(color: white.withValues(alpha: 0.3)));
+      // ignore: unused_local_variable
       final side = Positioned(
         left: lx(22), top: y(284), width: 140 * k, height: 416 * k,
         child: _Glass(k: k, radius: 22, child: Stack(children: [
@@ -282,10 +283,9 @@ class XvRef extends StatelessWidget {
         compass,
         deg,
         card,
-        side,
         bottom,
         ...top,
-        if (menuDetails != null) Positioned(left: lx(172), top: y(284), width: 300 * k, child: _Glass(k: k, radius: 18, child: menuDetails!)),
+        if (menuDetails != null) Positioned(left: lx(40), top: y(284), width: 300 * k, child: _Glass(k: k, radius: 18, child: menuDetails!)),
       ]);
     });
   }
