@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'battery_chip.dart';
 import 'designs.dart';
+import 'weather.dart';
 import 'wifi_chip.dart';
 import 'wv/wireframe_screen.dart';
 import 'xv/xv_screen.dart';
@@ -28,10 +29,12 @@ class RadarStatus {
     this.gpsLost = false,
     this.protection = 0,
     this.lastFix,
+    this.weather,
   });
   final bool gpsLost; // сигнала нет
   final int protection; // 0 активна, 1 ограничена, 2 не работает
   final DateTime? lastFix; // время последней точки GPS
+  final WeatherAhead? weather; // погода по курсу
   final bool gpsOk;
   final String gpsText;
   final String camText;
@@ -549,6 +552,7 @@ class _StatusBar extends StatelessWidget {
                 : Text(s.camText, style: txt.copyWith(color: s.camError ? Colors.orangeAccent : Colors.white)),
           ),
           if (camIcon) ...[_sep(), const WifiChip(), _sep(), const BatteryChip(large: true)],
+          if (camIcon && s.weather?.here != null) ...[_sep(), WeatherChip(wx: s.weather)],
           if (s.update)
             GestureDetector(
               onTap: s.onUpdate,

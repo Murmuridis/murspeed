@@ -297,6 +297,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
                             now.difference(c.lastFixAt!).inSeconds > 6),
                     lastFix: c.lastFixAt,
                     protection: _protection(c, st),
+                    weather: c.wx,
                     battery: const BatteryChip(),
                     onSources: _openSources,
                     onUpdate: () => Navigator.of(context).push(

@@ -8,6 +8,7 @@ import 'alerts.dart';
 import 'camera_store.dart';
 import 'compass.dart';
 import 'fuel_api.dart';
+import 'weather.dart';
 import 'models.dart';
 import 'settings.dart';
 import 'sources.dart';
@@ -57,6 +58,7 @@ class DriveController extends ChangeNotifier {
   List<Blip> blips = [];
 
   // заправки: те же станции, что во вкладке «Бензин» (сервер MurFuel), обновляются по ходу
+  final WeatherAhead wx = WeatherAhead(); // погода по курсу
   List<FuelBlip> fuelBlips = [];
   Station? fuel; // ближайшая заправка впереди
   double? fuelDist;
@@ -236,6 +238,9 @@ class DriveController extends ChangeNotifier {
     _evaluate(p);
     _updateBlips(p);
     _fuelTick(p);
+    wx.tick(p.latitude, p.longitude, heading).then((ch) {
+      if (ch) notifyListeners();
+    });
     _overspeed();
     notifyListeners();
   }

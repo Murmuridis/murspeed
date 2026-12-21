@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../designs.dart';
 import '../fuel_api.dart';
 import '../fuel_nav.dart';
+import '../weather.dart';
 import '../radar_family.dart';
 import 'car_painter.dart';
 import 'compass_widget.dart';
@@ -258,6 +259,44 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
     ));
   }
 
+  /// Плашка опасной погоды по курсу: «Гололёд через 30 км».
+  Widget _wxBanner(WxPoint p, double h, double maxW) {
+    const col = Color(0xFF7FD4FF);
+    final fs = (h * 0.075).clamp(16.0, 34.0);
+    final where = p.km == 0 ? 'здесь' : 'через ${p.km} км';
+    return GestureDetector(
+      onTap: () => showWeatherSheet(context, widget.status.weather!),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxW),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(fs * 0.5, fs * 0.35, fs * 0.7, fs * 0.35),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(fs * 0.7),
+              color: const Color(0xFF05101C).withValues(alpha: 0.9),
+              border: Border.all(color: col, width: 2),
+              boxShadow: [BoxShadow(color: col.withValues(alpha: 0.35), blurRadius: 14)],
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                padding: EdgeInsets.all(fs * 0.22),
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: col),
+                child: Icon(p.icon, color: Colors.black, size: fs * 0.9),
+              ),
+              SizedBox(width: fs * 0.45),
+              Text(p.hazard!, style: TextStyle(fontFamily: 'Roboto', color: col, fontSize: fs * 0.95, fontWeight: FontWeight.w700)),
+              SizedBox(width: fs * 0.4),
+              Text(where, style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: fs * 0.8)),
+              SizedBox(width: fs * 0.5),
+              Text(p.tempText, style: TextStyle(fontFamily: 'Roboto', color: WvTheme.text, fontSize: fs * 0.95, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Плашка заправки впереди (когда нет камеры): марка, цена, расстояние; нажатие — навигация.
   Widget _fuelBanner(RadarBlip b, double h, double maxW) {
     const col = RadarBlip.fuelColor;
@@ -320,6 +359,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   /// Плашка состояния GPS (скорость теперь в нижней панели).
   Widget _noteView(double h, double maxW) {
     if (_alertLevel > 0) return _camBanner(h, maxW);
+    final wd = widget.status.weather?.danger;
+    if (wd != null && !_lost) return _wxBanner(wd, h, maxW);
     final fa = _fuelAhead;
     if (fa != null && !_lost && widget.status.gpsOk) return _fuelBanner(fa, h, maxW);
     final st = widget.status;

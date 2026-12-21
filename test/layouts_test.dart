@@ -16,6 +16,7 @@ import 'package:murspeed/models.dart';
 import 'package:murspeed/settings.dart';
 import 'package:murspeed/sources.dart';
 import 'package:murspeed/updater.dart';
+import 'package:murspeed/weather.dart';
 import 'package:murspeed/xv/xv_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -144,6 +145,13 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2340);
       await shot('layout_${n}_port');
     }
+    ctrl.wx.points = [
+      WxPoint(km: 0, temp: 2, code: 3, precip: 0, snow: 0, wind: 10, gust: 20, visibility: 20000, humidity: 80),
+      WxPoint(km: 10, temp: 1, code: 3, precip: 0, snow: 0, wind: 10, gust: 20, visibility: 20000, humidity: 85),
+      WxPoint(km: 30, temp: -1, code: 71, precip: 0.3, snow: 0.2, wind: 15, gust: 30, visibility: 3000, humidity: 95),
+      WxPoint(km: 60, temp: -3, code: 73, precip: 0.6, snow: 0.5, wind: 20, gust: 40, visibility: 1500, humidity: 96),
+    ];
+    ctrl.wx.at = DateTime.now();
     // только заправка впереди, камер нет
     ctrl
       ..blips = []
