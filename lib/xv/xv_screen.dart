@@ -103,9 +103,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       if (mounted) setState(() {});
     });
     if (widget.animate) _ticker = createTicker(_tick)..start();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) XvLayers.loadFg(context, () { if (mounted) setState(() {}); });
-    });
   }
 
   void _tick(Duration el) {
@@ -383,7 +380,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
 
   Widget _christmasOptions() => Column(children: [
         _toggle('Снег', XvSettings.snow, (x) => XvSettings.snow = x),
-        _toggle('Бег оленей', XvSettings.deer, (x) => XvSettings.deer = x),
         _toggle('Огни и гирлянды', XvSettings.lights, (x) => XvSettings.lights = x),
         _toggle('Меньше движения', XvSettings.reduced, (x) => XvSettings.reduced = x),
       ]);
