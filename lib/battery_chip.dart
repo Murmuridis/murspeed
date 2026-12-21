@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
 
+import 'xv/nordic.dart';
+
 /// Заряд батареи телефона для строки статуса: значок и проценты.
 /// Зарядка — зелёный со значком молнии, ≤30% — янтарный, ≤15% — красный.
 class BatteryChip extends StatefulWidget {
-  const BatteryChip({super.key, this.large = false});
+  const BatteryChip({super.key, this.large = false, this.nordic = false});
+  /// Стиль Nordic: горизонтальный значок и проценты белым.
+  final bool nordic;
   /// Крупный значок для строки значков Wireframe: зелёный — норма.
   final bool large;
 
@@ -64,6 +68,13 @@ class _BatteryChipState extends State<BatteryChip> {
     if (l == null) return const SizedBox.shrink();
     final charging =
         _state == BatteryState.charging || _state == BatteryState.full;
+    if (widget.nordic) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        NordicBatteryIcon(level: l, charging: charging),
+        const SizedBox(width: 8),
+        Text('$l%', style: NordicTheme.t(20)),
+      ]);
+    }
     final big = widget.large;
     final color = charging
         ? (big ? const Color(0xFF00E600) : Colors.lightGreenAccent)

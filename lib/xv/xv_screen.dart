@@ -8,6 +8,7 @@ import '../designs.dart';
 import '../radar_family.dart';
 import '../wv/radar_overlay.dart';
 import 'xv_hud.dart';
+import 'nordic.dart';
 import 'xv_live.dart';
 import 'xv_ref.dart';
 import '../wv/trip_panel.dart';
@@ -60,7 +61,10 @@ class ChristmasVision extends StatefulWidget {
     required this.alarm,
     this.animate = true,
     this.openMenu,
+    this.nordic = false,
   });
+  /// HUD в стиле Nordic Monochrome.
+  final bool nordic;
   final DesignData d;
   final List<RadarBlip> blips;
   final double range;
@@ -190,6 +194,22 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       color: widget.alarm ? const Color(0xFF1A0000) : XvTheme.shadow,
       child: LayoutBuilder(builder: (context, b) {
         if (b.maxHeight > b.maxWidth) return _portrait(b);
+        if (widget.nordic) {
+          return ValueListenableBuilder<int>(
+            valueListenable: _frame,
+            builder: (context, _, __) => NordicDashboard(
+              scene: _journey(),
+              d: widget.d,
+              blips: widget.blips,
+              stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '') : widget.stats,
+              status: widget.status,
+              speed: XvSettings.demo ? widget.d.speed : _speed,
+              heading: XvSettings.demo ? 0 : _heading,
+              camCount: XvSettings.demo ? '32 103' : _camCount(widget.status.camText),
+              demo: XvSettings.demo,
+            ),
+          );
+        }
         return ValueListenableBuilder<int>(
           valueListenable: _frame,
           builder: (context, _, __) {
@@ -247,6 +267,19 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
       ),
       Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 10), child: SizedBox(height: panelH, child: _panel(grid: true))),
     ]);
+  }
+
+  /// «Камеры: 32103» → «32 103».
+  static String _camCount(String t) {
+    final m = RegExp(r'(\d+)').firstMatch(t.replaceAll(' ', ''));
+    if (m == null) return t;
+    final n = m.group(1)!;
+    final b = StringBuffer();
+    for (var i = 0; i < n.length; i++) {
+      if (i > 0 && (n.length - i) % 3 == 0) b.write('\u202F');
+      b.write(n[i]);
+    }
+    return b.toString();
   }
 
   /// Сцена путешествия: какая показывается, какая следующая, смена и приближение.

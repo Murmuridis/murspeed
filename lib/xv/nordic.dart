@@ -1,0 +1,373 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../battery_chip.dart';
+import '../designs.dart';
+import '../radar_family.dart';
+
+/// Christmas Vision · Nordic Monochrome: строгий HUD поверх рождественских сцен.
+/// Зоны заданы в долях экрана (ТЗ, раздел 4). Компоненты независимы от фона.
+class NordicTheme {
+  static const text = Color(0xFFF4F7FA);
+  static const text2 = Color(0xFFAAB5C0);
+  static const hud = Color(0xFF07111C);
+  static const line = Color(0xFF9AAAB8);
+  static const accent = Color(0xFF55D9E8);
+  static const ok = Color(0xFF38D879);
+  static const red = Color(0xFFFF4B55);
+  static const amber = Color(0xFFF2B84B);
+
+  static TextStyle t(double size, {Color color = text, FontWeight w = FontWeight.w500, double ls = 0}) =>
+      TextStyle(fontFamily: 'Roboto', fontSize: size, color: color, fontWeight: w, letterSpacing: ls, height: 1.0);
+}
+
+/// Корневой экран: фон (сцены) + HUD.
+class NordicDashboard extends StatelessWidget {
+  const NordicDashboard({
+    super.key,
+    required this.scene,
+    required this.d,
+    required this.blips,
+    required this.stats,
+    required this.status,
+    required this.speed,
+    required this.heading,
+    required this.camCount,
+    this.demo = false,
+  });
+  final Widget scene;
+  final DesignData d;
+  final List<RadarBlip> blips;
+  final RadarStats stats;
+  final RadarStatus status;
+  final double speed, heading;
+  final String camCount;
+  final bool demo;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final W = b.maxWidth, H = b.maxHeight;
+      return Stack(clipBehavior: Clip.hardEdge, children: [
+        Positioned.fill(child: scene),
+        // локальные мягкие затемнения под HUD, фон целиком не темним
+        Positioned(left: 0, right: 0, top: 0, height: H * 0.42, child: const _Shade(top: true)),
+        Positioned(left: 0, right: 0, bottom: 0, height: H * 0.22, child: const _Shade(top: false)),
+        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: H * 0.06, child: NordicTopBar(status: status, camCount: camCount, demo: demo)),
+        Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
+        Positioned(left: W * 0.84, top: H * 0.12, width: W * 0.10, height: H * 0.26, child: NordicCompass(heading: heading)),
+        Positioned.fill(child: NordicCameraOverlay(blips: blips, demo: demo, lost: status.gpsLost)),
+        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection)),
+      ]);
+    });
+  }
+}
+
+class _Shade extends StatelessWidget {
+  const _Shade({required this.top});
+  final bool top;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+              end: top ? Alignment.bottomCenter : Alignment.topCenter,
+              colors: [NordicTheme.hud.withValues(alpha: 0.55), NordicTheme.hud.withValues(alpha: 0.0)],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Верхняя строка: GPS · камеры в базе … батарея · настройки.
+class NordicTopBar extends StatelessWidget {
+  const NordicTopBar({super.key, required this.status, required this.camCount, this.demo = false});
+  final RadarStatus status;
+  final String camCount;
+  final bool demo;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final h = b.maxHeight;
+      final fs = h * 0.42;
+      final lost = status.gpsLost;
+      final gCol = lost ? NordicTheme.red : (status.gpsOk ? NordicTheme.ok : NordicTheme.amber);
+      Widget div() => Container(width: 1, height: h * 0.55, margin: EdgeInsets.symmetric(horizontal: h * 0.45), color: NordicTheme.line.withValues(alpha: 0.3));
+      return Row(children: [
+        GestureDetector(
+          onTap: status.onSources,
+          child: Row(children: [
+            Container(width: h * 0.26, height: h * 0.26, decoration: BoxDecoration(shape: BoxShape.circle, color: gCol)),
+            SizedBox(width: h * 0.22),
+            Text(lost ? 'GPS нет' : (status.gpsOk ? 'GPS' : 'GPS поиск'), style: NordicTheme.t(fs)),
+          ]),
+        ),
+        div(),
+        Icon(Icons.photo_camera, color: NordicTheme.text, size: h * 0.5),
+        SizedBox(width: h * 0.22),
+        Text(camCount, style: NordicTheme.t(fs)),
+        const Spacer(),
+        SizedBox(height: h * 0.6, child: FittedBox(child: demo ? const _DemoBattery() : const BatteryChip(nordic: true))),
+        SizedBox(width: h * 0.5),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: status.onSettings,
+          child: Padding(padding: EdgeInsets.all(h * 0.1), child: Icon(Icons.settings_outlined, color: NordicTheme.text, size: h * 0.55)),
+        ),
+      ]);
+    });
+  }
+}
+
+class _DemoBattery extends StatelessWidget {
+  const _DemoBattery();
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        const NordicBatteryIcon(level: 38),
+        const SizedBox(width: 8),
+        Text('38%', style: NordicTheme.t(20)),
+      ]);
+}
+
+/// Горизонтальная батарея: белый контур, заливка по уровню.
+class NordicBatteryIcon extends StatelessWidget {
+  const NordicBatteryIcon({super.key, required this.level, this.charging = false});
+  final int level;
+  final bool charging;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 40, height: 20, child: CustomPaint(painter: _BattP(level, charging)));
+}
+
+class _BattP extends CustomPainter {
+  _BattP(this.l, this.ch);
+  final int l;
+  final bool ch;
+  @override
+  void paint(Canvas c, Size s) {
+    final body = Rect.fromLTWH(1, 1, s.width - 6, s.height - 2);
+    c.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(4)), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.8..color = NordicTheme.text);
+    c.drawRect(Rect.fromLTWH(s.width - 4, s.height * 0.32, 3, s.height * 0.36), Paint()..color = NordicTheme.text);
+    final col = l <= 15 ? NordicTheme.red : (l <= 30 && !ch ? NordicTheme.amber : NordicTheme.ok);
+    final inner = body.deflate(3);
+    c.drawRect(Rect.fromLTWH(inner.left, inner.top, inner.width * (l / 100).clamp(0.04, 1.0), inner.height), Paint()..color = col);
+  }
+
+  @override
+  bool shouldRepaint(_BattP o) => o.l != l || o.ch != ch;
+}
+
+/// Крупная скорость и «КМ/Ч». При потере GPS — «—».
+class NordicSpeed extends StatelessWidget {
+  const NordicSpeed({super.key, required this.speed, required this.d, required this.lost});
+  final double speed;
+  final DesignData d;
+  final bool lost;
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final h = b.maxHeight;
+      final col = d.over ? NordicTheme.red : NordicTheme.text;
+      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        SizedBox(
+          height: h * 0.72,
+          child: FittedBox(
+            child: Text(lost ? '—' : '${speed.round()}',
+                style: NordicTheme.t(100, color: col, w: FontWeight.w600, ls: -2)
+                    .copyWith(shadows: [Shadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12)])),
+          ),
+        ),
+        SizedBox(height: h * 0.04),
+        Text(d.unit == 'mph' ? 'MPH' : 'КМ/Ч', style: NordicTheme.t(h * 0.11, color: NordicTheme.text2, ls: 2)),
+      ]);
+    });
+  }
+}
+
+/// Компактный компас: N/E/S/W, тонкая шкала, стрелка курса, градусы под ним.
+class NordicCompass extends StatelessWidget {
+  const NordicCompass({super.key, required this.heading});
+  final double heading;
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final dd = math.min(b.maxWidth, b.maxHeight * 0.74);
+      return Column(children: [
+        SizedBox(width: dd, height: dd, child: CustomPaint(painter: _CompassP(heading))),
+        SizedBox(height: b.maxHeight * 0.04),
+        Text('${heading.round() % 360}°', style: NordicTheme.t(b.maxHeight * 0.13)),
+      ]);
+    });
+  }
+}
+
+class _CompassP extends CustomPainter {
+  _CompassP(this.h);
+  final double h;
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero), r = s.width / 2 - 2;
+    c.drawCircle(ctr, r, Paint()..color = NordicTheme.hud.withValues(alpha: 0.35));
+    c.drawCircle(ctr, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = NordicTheme.text.withValues(alpha: 0.85));
+    for (var d = 0; d < 360; d += 30) {
+      if (d % 90 == 0) continue;
+      final a = d * math.pi / 180 - math.pi / 2;
+      final v = Offset(math.cos(a), math.sin(a));
+      c.drawLine(ctr + v * (r - 2), ctr + v * (r - r * 0.1), Paint()..strokeWidth = 1.2..color = NordicTheme.text2);
+    }
+    const n = {0: 'N', 90: 'E', 180: 'S', 270: 'W'};
+    for (final e in n.entries) {
+      final a = e.key * math.pi / 180 - math.pi / 2;
+      final tp = TextPainter(text: TextSpan(text: e.value, style: NordicTheme.t(r * 0.27)), textDirection: TextDirection.ltr)..layout();
+      tp.paint(c, ctr + Offset(math.cos(a), math.sin(a)) * (r * 0.74) - Offset(tp.width / 2, tp.height / 2));
+    }
+    c.save();
+    c.translate(ctr.dx, ctr.dy);
+    c.rotate(h * math.pi / 180);
+    final p = Path()
+      ..moveTo(0, -r * 0.48)
+      ..lineTo(r * 0.2, r * 0.22)
+      ..lineTo(0, r * 0.1)
+      ..lineTo(-r * 0.2, r * 0.22)
+      ..close();
+    c.drawPath(p, Paint()..color = NordicTheme.accent);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CompassP o) => o.h != h;
+}
+
+/// До двух ближайших реальных камер: красная — ближайшая, янтарная — следующая.
+class NordicCameraOverlay extends StatelessWidget {
+  const NordicCameraOverlay({super.key, required this.blips, required this.lost, this.demo = false});
+  final List<RadarBlip> blips;
+  final bool lost, demo;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final W = b.maxWidth, H = b.maxHeight;
+      final list = demo
+          ? const [RadarBlip(-30, 500, NordicTheme.red, true), RadarBlip(24, 1200, NordicTheme.amber, false)]
+          : lost
+              ? const <RadarBlip>[]
+              : (blips.where((x) => !x.fuel && math.cos(x.rel * math.pi / 180) > 0).toList()..sort((a, c) => a.dist.compareTo(c.dist))).take(2).toList();
+      final out = <Widget>[];
+      double? prevX;
+      for (var i = 0; i < list.length; i++) {
+        final bl = list[i];
+        final col = i == 0 ? NordicTheme.red : NordicTheme.amber;
+        final f = (bl.dist / 1500).clamp(0.0, 1.0);
+        double x, y;
+        if (demo) {
+          x = i == 0 ? 0.363 : 0.645;
+          y = i == 0 ? 0.385 : 0.395;
+        } else {
+          // перспектива дороги: точка схода (0.5; 0.47); ближе — ниже и в сторону
+          x = 0.5 + math.sin(bl.rel.clamp(-60.0, 60.0) * math.pi / 180) * (0.32 - 0.12 * f);
+          y = 0.43 - 0.06 * f;
+          if (prevX != null && (x - prevX).abs() < 0.09) x = prevX + (x >= prevX ? 0.09 : -0.09);
+          x = x.clamp(0.2, 0.8);
+        }
+        prevX = x;
+        final sz = H * 0.11;
+        out.add(Positioned(
+          left: W * x - sz / 2,
+          top: H * y - sz / 2,
+          width: sz,
+          height: sz + H * 0.14,
+          child: _Pin(col: col, dist: bl.dist, size: sz, stem: H * 0.14),
+        ));
+      }
+      return IgnorePointer(child: Stack(clipBehavior: Clip.none, children: out));
+    });
+  }
+}
+
+class _Pin extends StatelessWidget {
+  const _Pin({required this.col, required this.dist, required this.size, required this.stem});
+  final Color col;
+  final double dist, size, stem;
+  @override
+  Widget build(BuildContext context) {
+    final dt = dist >= 1000 ? '${(dist / 1000).toStringAsFixed(1).replaceAll('.', ',')} км' : '${(dist / 10).round() * 10} м';
+    return Column(children: [
+      Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: NordicTheme.hud.withValues(alpha: 0.78),
+          border: Border.all(color: col, width: 2.2),
+          boxShadow: [BoxShadow(color: col.withValues(alpha: 0.35), blurRadius: 10)],
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.photo_camera, color: NordicTheme.text, size: size * 0.3),
+          SizedBox(height: size * 0.03),
+          Text(dt, style: NordicTheme.t(size * 0.19)),
+        ]),
+      ),
+      Container(width: 2, height: stem * 0.7, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col, col.withValues(alpha: 0)]))),
+    ]);
+  }
+}
+
+/// Нижняя панель: ровно три блока — средняя скорость, путь, защита.
+class NordicBottomBar extends StatelessWidget {
+  const NordicBottomBar({super.key, required this.stats, required this.protection});
+  final RadarStats stats;
+  final int protection;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, b) {
+      final h = b.maxHeight;
+      final lab = NordicTheme.t(h * 0.17, color: NordicTheme.text2);
+      final val = NordicTheme.t(h * 0.3, w: FontWeight.w600);
+      Widget cell(IconData ic, String l, String v) => Expanded(
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(ic, color: NordicTheme.text, size: h * 0.42),
+              SizedBox(width: h * 0.25),
+              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l, style: lab),
+                SizedBox(height: h * 0.07),
+                Text(v, style: val),
+              ]),
+            ]),
+          );
+      Widget div() => Container(width: 1, height: h * 0.5, color: NordicTheme.line.withValues(alpha: 0.3));
+      final pc = protection == 0 ? NordicTheme.ok : (protection == 1 ? NordicTheme.amber : NordicTheme.red);
+      final pt = protection == 0 ? 'Защита активна' : (protection == 1 ? 'Защита ограничена' : 'Защита не работает');
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(h * 0.32),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            decoration: BoxDecoration(
+              color: NordicTheme.hud.withValues(alpha: 0.78),
+              borderRadius: BorderRadius.circular(h * 0.32),
+              border: Border.all(color: NordicTheme.line.withValues(alpha: 0.3), width: 1),
+            ),
+            child: Row(children: [
+              cell(Icons.speed, 'Средняя скорость', stats.avg),
+              div(),
+              cell(Icons.route_outlined, 'Путь', stats.path),
+              div(),
+              Expanded(
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(protection == 0 ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined, color: pc, size: h * 0.44),
+                  SizedBox(width: h * 0.22),
+                  Text(pt, style: NordicTheme.t(h * 0.22, color: protection == 0 ? NordicTheme.text : pc)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
+    });
+  }
+}

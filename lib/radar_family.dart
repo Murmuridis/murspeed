@@ -75,6 +75,10 @@ class RadarScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (variant == 3) return _minimal();
+    if (variant == 6) {
+      return ChristmasVision(
+          d: d, blips: blips, range: range, stats: stats, status: status, alarm: alarm, animate: animate, nordic: true);
+    }
     if (variant == 5) {
       return ChristmasVision(
           d: d, blips: blips, range: range, stats: stats, status: status, alarm: alarm, animate: animate);

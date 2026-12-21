@@ -125,6 +125,7 @@ void main() {
     XvSettings.demo = true;
     tester.view.physicalSize = const Size(1672, 941); // формат эталона 16:9
     await shot('xmas_ref', screen(5, data(speed: 90)));
+    await shot('nordic', screen(6, data(speed: 90)));
     // демо-ролик смены двух сцен: 7 с путешествия, 24 кадра в секунду
     {
       Directory('preview/xv_frames').createSync(recursive: true);

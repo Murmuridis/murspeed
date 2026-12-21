@@ -20,6 +20,7 @@ const kLayoutNames = {
   9: 'Радар · минимал',
   10: 'Wireframe Vision',
   11: 'Christmas Vision',
+  12: 'Christmas · Nordic',
 };
 
 /// Цвет полосы горизонта: зелёный — норма, жёлтый — камера рядом,
