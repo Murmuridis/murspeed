@@ -207,6 +207,22 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               heading: XvSettings.demo ? 0 : _heading,
               camCount: XvSettings.demo ? '32 103' : _camCount(widget.status.camText),
               demo: XvSettings.demo,
+              // верхняя строка как в прошлом дизайне: снежинка и только значки
+              topBar: Row(children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _menu = _menu == 2 ? -1 : 2),
+                  child: Padding(padding: const EdgeInsets.only(right: 6), child: Image.asset('assets/xv/snowflake.png', height: 34)),
+                ),
+                Expanded(child: radarStatusBar(widget.status, camIcon: true)),
+              ]),
+              overlay: _menu == 2
+                  ? Material(
+                      color: const Color(0xEE0A1A33),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: _christmasOptions()),
+                    )
+                  : null,
             ),
           );
         }

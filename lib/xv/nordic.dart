@@ -36,8 +36,14 @@ class NordicDashboard extends StatelessWidget {
     required this.heading,
     required this.camCount,
     this.demo = false,
+    this.topBar,
+    this.overlay,
   });
   final Widget scene;
+  /// Своя верхняя строка (значки, как в прошлом дизайне); иначе — NordicTopBar.
+  final Widget? topBar;
+  /// Всплывающая панель поверх (настройки снега и огней).
+  final Widget? overlay;
   final DesignData d;
   final List<RadarBlip> blips;
   final RadarStats stats;
@@ -55,11 +61,12 @@ class NordicDashboard extends StatelessWidget {
         // локальные мягкие затемнения под HUD, фон целиком не темним
         Positioned(left: 0, right: 0, top: 0, height: H * 0.42, child: const _Shade(top: true)),
         Positioned(left: 0, right: 0, bottom: 0, height: H * 0.22, child: const _Shade(top: false)),
-        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: H * 0.06, child: NordicTopBar(status: status, camCount: camCount, demo: demo)),
+        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: math.max(H * 0.06, 44), child: topBar ?? NordicTopBar(status: status, camCount: camCount, demo: demo)),
         Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
         Positioned(left: W * 0.84, top: H * 0.12, width: W * 0.10, height: H * 0.26, child: NordicCompass(heading: heading)),
         Positioned.fill(child: NordicCameraOverlay(blips: blips, demo: demo, lost: status.gpsLost)),
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection)),
+        if (overlay != null) Positioned(left: W * 0.03, top: H * 0.12, width: math.max(260.0, W * 0.25), child: overlay!),
       ]);
     });
   }
