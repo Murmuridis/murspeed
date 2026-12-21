@@ -71,7 +71,7 @@ class NordicDashboard extends StatelessWidget {
         Positioned.fill(
             child: CameraAlertOverlay(
           blips: demo
-              ? const [RadarBlip(-26, 1400, Colors.white, false, id: 'd1'), RadarBlip(8, 900, Colors.white, false, id: 'd2'), RadarBlip(30, 350, Colors.white, true, id: 'd3')]
+              ? const [RadarBlip(-26, 1400, Colors.white, false, id: 'd1'), RadarBlip(8, 900, Colors.white, false, id: 'd2'), RadarBlip(30, 350, Colors.white, true, id: 'd3'), RadarBlip(-48, 650, Colors.white, false, fuel: true, price: 1.83, tier: 1, best: true)]
               : blips,
           lost: !demo && status.gpsLost,
           instant: demo,

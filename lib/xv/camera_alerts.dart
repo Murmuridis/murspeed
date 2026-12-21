@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../designs.dart';
+import '../fuel_api.dart';
+import '../fuel_nav.dart';
 
 /// CAMERA ALERT MARKERS — маркеры камер впереди в стиле Nordic Dark.
 /// Один маркер на камеру; цвет меняется по дистанции: ≤1500 м голубой, ≤1000 м янтарный, ≤500 м красный.
@@ -35,16 +38,25 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
   final Map<String, (double, double)> _last = {}; // последние места маркеров (доли экрана)
   final Map<String, _Gone> _gone = {}; // проехали — гаснут 400 мс
 
-  static String _key(RadarBlip b) => b.id ?? '${b.rel.round()}_${(b.dist / 50).round()}';
+  static String _key(RadarBlip b) {
+    final st = b.ref;
+    if (b.fuel) return 'f_${st is Station ? st.id : '${b.rel.round()}_${(b.dist / 50).round()}'}';
+    return b.id ?? '${b.rel.round()}_${(b.dist / 50).round()}';
+  }
 
   List<RadarBlip> _ahead() {
     if (widget.lost) return const [];
-    final l = widget.blips
-        .where((b) => !b.fuel && b.dist <= CameraAlertOverlay.maxDist && math.cos(b.rel * math.pi / 180) > 0.17) // только впереди, ±80°
-        .toList()
-      ..sort((a, b) => a.dist.compareTo(b.dist));
-    final seen = <String>{};
-    return [for (final b in l) if (seen.add(_key(b))) b].take(3).toList();
+    List<RadarBlip> pick(bool fuel, int n) {
+      final l = widget.blips
+          .where((b) => b.fuel == fuel && b.dist <= CameraAlertOverlay.maxDist && math.cos(b.rel * math.pi / 180) > 0.17) // только впереди, ±80°
+          .toList()
+        ..sort((a, b) => a.dist.compareTo(b.dist));
+      final seen = <String>{};
+      return [for (final b in l) if (seen.add(_key(b))) b].take(n).toList();
+    }
+
+    // камеры первыми — они важнее и раздвигают заправки, а не наоборот
+    return [...pick(false, 3), ...pick(true, 2)];
   }
 
   @override
@@ -94,7 +106,7 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
         if (list.any((b) => _key(b) == g.key)) continue;
         children.add(_positioned(g.key, g.value.blip, g.value.x, g.value.y, W, H, visible: false));
       }
-      return IgnorePointer(child: Stack(clipBehavior: Clip.none, children: children));
+      return Stack(clipBehavior: Clip.none, children: children);
     });
   }
 
@@ -102,7 +114,7 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
     final f = (b.dist / CameraAlertOverlay.maxDist).clamp(0.0, 1.0);
     final scale = 1.0 + 0.10 * (1 - f); // ближе — до +10%
     final base = H * 0.095; // диаметр круга
-    final w = base * 2.2, h = base * 2.15;
+    final w = base * (b.fuel ? 3.2 : 2.2), h = base * 2.15;
     return AnimatedPositioned(
       key: ValueKey('cam_$k'),
       duration: const Duration(milliseconds: 300),
@@ -118,14 +130,31 @@ class _CameraAlertOverlayState extends State<CameraAlertOverlay> {
           scale: scale,
           alignment: Alignment.bottomCenter,
           duration: const Duration(milliseconds: 300),
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: CameraAlertOverlay.colorFor(b.dist)),
-            duration: const Duration(milliseconds: 300),
-            builder: (context, col, _) => CameraAlertMarker(color: col ?? CameraAlertOverlay.blue, dist: b.dist, size: base),
-          ),
+          child: b.fuel
+              ? GestureDetector(onTap: visible ? () => _go(b) : null, child: FuelAlertMarker(blip: b, size: base))
+              : IgnorePointer(
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: CameraAlertOverlay.colorFor(b.dist)),
+                    duration: const Duration(milliseconds: 300),
+                    builder: (context, col, _) => CameraAlertMarker(color: col ?? CameraAlertOverlay.blue, dist: b.dist, size: base),
+                  ),
+                ),
         ),
       ),
     );
+  }
+}
+
+extension on _CameraAlertOverlayState {
+  /// Нажатие на заправку — навигация в выбранном во вкладке «Бензин» навигаторе.
+  Future<void> _go(RadarBlip b) async {
+    final st = b.ref;
+    if (st is! Station) return;
+    var pref = 'ask';
+    try {
+      pref = (await SharedPreferences.getInstance()).getString('fuel_nav') ?? 'ask';
+    } catch (_) {}
+    if (mounted) Nav.byPref(context, st, pref);
   }
 }
 
@@ -218,4 +247,52 @@ class _Pointer extends CustomPainter {
 
   @override
   bool shouldRepaint(_Pointer o) => o.c != c;
+}
+
+/// Заправка: квадратный маркер с колонкой, расстояние и цена цветом уровня; лучшая — со звездой.
+class FuelAlertMarker extends StatelessWidget {
+  const FuelAlertMarker({super.key, required this.blip, required this.size});
+  final RadarBlip blip;
+  final double size;
+
+  static const frame = Color(0xFFDDE6EE);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = size * 0.9;
+    final pt = blip.priceText;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+        Container(
+          width: s,
+          height: s,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(s * 0.16),
+            color: const Color(0xFF07111C).withValues(alpha: 0.72),
+            border: Border.all(color: frame, width: 2),
+          ),
+          child: Icon(Icons.local_gas_station_outlined, color: frame, size: s * 0.52),
+        ),
+        if (blip.best) Positioned(top: -s * 0.42, child: Icon(Icons.star, color: const Color(0xFFF2B84B), size: s * 0.38)),
+      ]),
+      SizedBox(height: size * 0.12),
+      Text.rich(
+        TextSpan(text: CameraAlertMarker.distText(blip.dist), children: [
+          if (pt != null) TextSpan(text: '  $pt', style: TextStyle(color: RadarBlip.tierColor(blip.tier))),
+        ]),
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          fontFamily: 'Roboto',
+          color: const Color(0xFFF4F7FA),
+          fontSize: size * 0.34,
+          fontWeight: FontWeight.w600,
+          height: 1.0,
+          shadows: [Shadow(color: Colors.black.withValues(alpha: 0.85), blurRadius: 6)],
+        ),
+      ),
+      SizedBox(height: size * 0.1),
+      CustomPaint(size: Size(size * 0.3, size * 0.2), painter: _Pointer(frame)),
+    ]);
+  }
 }
