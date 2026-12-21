@@ -98,22 +98,15 @@ class XvRef extends StatelessWidget {
       ];
 
       // ---------- карточка маршрута ----------
+      // карточка: только пройденный путь
       final card = Positioned(
-        left: lx(40), top: y(103), width: 300 * k, height: 169 * k,
-        child: _Glass(k: k, radius: 24, child: Stack(children: [
-          Positioned(left: 36 * k, top: 22 * k, width: 62 * k, height: 58 * k,
-              child: ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [goldLight, gold]).createShader(r),
-                  child: const CustomPaint(painter: _TurnArrowPainter()))),
-          Positioned(left: 115 * k, top: 30 * k, child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        left: lx(40), top: y(103), width: 220 * k, height: 88 * k,
+        child: _Glass(k: k, radius: 24, child: Center(
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Text(stats.path.replaceAll(' км', ''), style: ts(45)),
             Text(' км', style: ts(36)),
-          ])),
-          Positioned(left: 22 * k, right: 22 * k, top: 88 * k, height: 1.5 * k, child: Container(color: white.withValues(alpha: 0.4))),
-          Positioned(left: 40 * k, top: 104 * k, width: 52 * k, height: 52 * k,
-              child: FittedBox(child: Icon(Icons.timer_outlined, color: goldLight))),
-          Positioned(left: 118 * k, top: 110 * k, child: Text(stats.trip ?? stats.time, style: ts(45))),
-        ])),
+          ]),
+        )),
       );
 
       // ---------- левая вертикальная панель ----------
@@ -658,6 +651,7 @@ class _DbPainter extends CustomPainter {
   bool shouldRepaint(_DbPainter o) => false;
 }
 
+// ignore: unused_element
 class _TurnArrowPainter extends CustomPainter {
   const _TurnArrowPainter();
   @override
