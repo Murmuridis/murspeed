@@ -88,7 +88,7 @@ void main() {
       ));
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(Scaffold));
-        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/road01.jpg', 'assets/xv/road02.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
           await precacheImage(AssetImage(a), ctx);
         }
         await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -126,6 +126,11 @@ void main() {
     tester.view.physicalSize = const Size(1672, 941); // формат эталона 16:9
     await shot('xmas_ref', screen(5, data(speed: 90)));
     await shot('nordic', screen(6, data(speed: 90)));
+    for (final k in [7, 9]) {
+      XvSettings.clockOverride = 16.0 * k + 1;
+      await shot('nordic_bg${k + 1}', screen(6, data(speed: 90)));
+    }
+    XvSettings.clockOverride = null;
     // демо-ролик смены двух сцен: 7 с путешествия, 24 кадра в секунду
     {
       Directory('preview/xv_frames').createSync(recursive: true);

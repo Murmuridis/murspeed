@@ -301,11 +301,13 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
   /// Сцена путешествия: какая показывается, какая следующая, смена и приближение.
   Widget _journey() {
     const d = XvSettings.sceneSec, x = XvSettings.fadeSec;
-    final n = XvLayers.scenes.length;
+    // Nordic — чистые зимние пейзажи, классический вид — сцены с санями
+    final n = widget.nordic ? XvLayers.roads.length : XvLayers.scenes.length;
+    final off = widget.nordic ? XvLayers.roadBase : 0;
     var clock = XvSettings.clockOverride ?? _clock;
     var idx = (clock / d).floor();
     var u = clock - idx * d;
-    final cur = idx % n, next = (idx + 1) % n;
+    final cur = off + idx % n, next = off + (idx + 1) % n;
     XvLayers.keep(context, {cur, next}, () {
       if (mounted) setState(() {});
     });
@@ -336,7 +338,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
         speed: sp,
         gait: XvSettings.deer ? (sp / 30).clamp(0.0, 1.0) : 0.0,
         snow: XvSettings.snow ? (XvSettings.reduced ? 50 : 140) : 0,
-        lights: XvSettings.lights,
+        lights: XvSettings.lights && !widget.nordic,
         motion: _motion || XvSettings.clockOverride != null,
       ),
     );

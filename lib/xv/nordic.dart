@@ -61,6 +61,9 @@ class NordicDashboard extends StatelessWidget {
         // локальные мягкие затемнения под HUD, фон целиком не темним
         Positioned(left: 0, right: 0, top: 0, height: H * 0.42, child: const _Shade(top: true)),
         Positioned(left: 0, right: 0, bottom: 0, height: H * 0.22, child: const _Shade(top: false)),
+        // под скоростью и компасом — едва заметное круглое затемнение, чтобы луна и огни не мешали
+        Positioned(left: W * 0.5 - H * 0.36, top: H * 0.02, width: H * 0.72, height: H * 0.42, child: const _Spot()),
+        Positioned(left: W * 0.89 - H * 0.2, top: H * 0.06, width: H * 0.4, height: H * 0.4, child: const _Spot()),
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: math.max(H * 0.06, 44), child: topBar ?? NordicTopBar(status: status, camCount: camCount, demo: demo)),
         Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
         Positioned(left: W * 0.84, top: H * 0.12, width: W * 0.10, height: H * 0.26, child: NordicCompass(heading: heading)),
@@ -70,6 +73,18 @@ class NordicDashboard extends StatelessWidget {
       ]);
     });
   }
+}
+
+class _Spot extends StatelessWidget {
+  const _Spot();
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(colors: [NordicTheme.hud.withValues(alpha: 0.42), NordicTheme.hud.withValues(alpha: 0.0)]),
+          ),
+        ),
+      );
 }
 
 class _Shade extends StatelessWidget {
