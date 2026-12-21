@@ -99,7 +99,8 @@ class XvRef extends StatelessWidget {
       ];
 
       // ---------- карточка маршрута ----------
-      // карточка: только пройденный путь
+      // карточка пути больше не показывается
+      // ignore: unused_local_variable
       final card = Positioned(
         left: lx(40), top: y(103), width: 220 * k, height: 88 * k,
         child: _Glass(k: k, radius: 24, child: Center(
@@ -279,7 +280,6 @@ class XvRef extends StatelessWidget {
         ...marks,
         compass,
         deg,
-        card,
         bottom,
         ...top,
         if (menuDetails != null) Positioned(left: lx(40), top: y(210), width: math.max(260.0, 420 * k), child: Material(color: const Color(0xEE0A1A33), borderRadius: BorderRadius.circular(16), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: menuDetails!))),
