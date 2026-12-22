@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:murspeed/xv/forest_aurora.dart';
 import 'package:murspeed/xv/xv_screen.dart';
 import 'package:murspeed/designs.dart';
 import 'package:murspeed/radar_family.dart';
@@ -88,7 +89,7 @@ void main() {
       ));
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(Scaffold));
-        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/winter01.jpg', 'assets/xv/winter02.jpg', 'assets/xv/winter03.jpg', 'assets/xv/winter04.jpg', 'assets/xv/winter05.jpg', 'assets/xv/winter06.jpg', 'assets/xv/winter07.jpg', 'assets/xv/winter08.jpg', 'assets/xv/winter09.jpg', 'assets/xv/winter10.jpg', 'assets/xv/winter11.jpg', 'assets/xv/winter12.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+        for (final a in [...ForestAurora.assets, 'assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/winter01.jpg', 'assets/xv/winter02.jpg', 'assets/xv/winter03.jpg', 'assets/xv/winter04.jpg', 'assets/xv/winter05.jpg', 'assets/xv/winter06.jpg', 'assets/xv/winter07.jpg', 'assets/xv/winter08.jpg', 'assets/xv/winter09.jpg', 'assets/xv/winter10.jpg', 'assets/xv/winter11.jpg', 'assets/xv/winter12.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
           await precacheImage(AssetImage(a), ctx);
         }
         await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -126,6 +127,23 @@ void main() {
     tester.view.physicalSize = const Size(1672, 941); // формат эталона 16:9
     await shot('xmas_ref', screen(5, data(speed: 90)));
     await shot('nordic', screen(6, data(speed: 90)));
+    test0() {
+      expect(ForestAurora.weight('N', 0), 1);
+      expect(ForestAurora.weight('N', 350), 1);
+      expect(ForestAurora.weight('W', 257), 1);
+      expect(ForestAurora.weight('E', 257), 0);
+      expect(ForestAurora.weight('N', 45), ForestAurora.weight('E', 45));
+      expect(ForestAurora.weight('S', null), 0);
+    }
+
+    test0();
+    for (final (st, hd) in [(AuroraStyle.compact, 90.0), (AuroraStyle.main, 45.0), (AuroraStyle.forest, 270.0), (AuroraStyle.minimal, 180.0)]) {
+      XvSettings.aurora = st;
+      XvSettings.demoHeading = hd;
+      await shot('aurora_${st.name}', screen(6, data(speed: 90)));
+    }
+    XvSettings.aurora = AuroraStyle.compact;
+    XvSettings.demoHeading = null;
     await shot('nordic_cam', screen(6, data(speed: 62, cam: true)));
     await shot('xmas_cam', screen(5, data(speed: 62, cam: true)));
     tester.view.physicalSize = const Size(1080, 2340);

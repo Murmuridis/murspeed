@@ -8,6 +8,7 @@ import '../designs.dart';
 import '../radar_family.dart';
 import '../wv/radar_overlay.dart';
 import 'xv_hud.dart';
+import 'forest_aurora.dart';
 import 'nordic.dart';
 import 'xv_live.dart';
 import 'xv_ref.dart';
@@ -22,6 +23,8 @@ class XvSettings {
   static bool _loaded = false;
   static int? previewMenu; // только для тестовых снимков
   static bool demo = false; // эталонные демо-данные (снимки в CI)
+  static double? demoHeading;
+  static AuroraStyle aurora = AuroraStyle.compact; // вид индикатора сторон света
   static double? clockOverride; // для записи демо-ролика: часы путешествия и время
   static const sceneSecClassic = 16.0; // показ одной сцены в классическом виде
   static double sceneSec = 30.0; // показ одной сцены в Nordic (настраивается)
@@ -38,6 +41,7 @@ class XvSettings {
       reduced = p.getBool('xv_reduced') ?? false;
       sceneSec = p.getDouble('xv_scene_sec') ?? 30.0;
       fixedScene = p.getInt('xv_scene_fixed') ?? -1;
+      aurora = AuroraStyle.values.asNameMap()[p.getString('xv_aurora')] ?? AuroraStyle.compact;
       _loaded = true;
     } catch (_) {}
   }
@@ -51,6 +55,7 @@ class XvSettings {
       await p.setBool('xv_reduced', reduced);
       await p.setDouble('xv_scene_sec', sceneSec);
       await p.setInt('xv_scene_fixed', fixedScene);
+      await p.setString('xv_aurora', aurora.name);
     } catch (_) {}
   }
 }
@@ -214,7 +219,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '18:42') : widget.stats,
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
-              heading: XvSettings.demo ? 257 : _heading,
+              heading: XvSettings.demo ? XvSettings.demoHeading ?? 257 : _heading,
+              aurora: XvSettings.aurora,
               demo: XvSettings.demo,
             ),
           );
@@ -230,7 +236,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '18:42') : widget.stats,
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
-              heading: XvSettings.demo ? 0 : _heading,
+              heading: XvSettings.demo ? XvSettings.demoHeading ?? 0 : _heading,
+              aurora: XvSettings.aurora,
               camCount: XvSettings.demo ? '32 103' : _camCount(widget.status.camText),
               demo: XvSettings.demo,
               // верхняя строка как в прошлом дизайне: снежинка и только значки
@@ -483,6 +490,10 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
             final i = l.indexOf(XvSettings.sceneSec);
             XvSettings.sceneSec = l[((i < 0 ? 1 : i) + dir).clamp(0, l.length - 1)];
           }),
+          _stepper('Стороны света', XvSettings.aurora.title, (dir) {
+            const v = AuroraStyle.values;
+            XvSettings.aurora = v[(XvSettings.aurora.index + dir + v.length) % v.length];
+          }),
         ],
       ]);
 
@@ -500,7 +511,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
                 XvSettings.save();
               },
               icon: const Icon(Icons.chevron_left, color: XvTheme.text2)),
-          SizedBox(width: 74, child: Text(v, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14))),
+          SizedBox(width: 84, child: Text(v, maxLines: 1, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14))),
           IconButton(
               visualDensity: VisualDensity.compact,
               onPressed: () {

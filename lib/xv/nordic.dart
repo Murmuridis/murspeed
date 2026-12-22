@@ -7,6 +7,7 @@ import '../battery_chip.dart';
 import '../designs.dart';
 import '../radar_family.dart';
 import 'camera_alerts.dart';
+import 'forest_aurora.dart';
 
 /// Christmas Vision · Nordic Monochrome: строгий HUD поверх рождественских сцен.
 /// Зоны заданы в долях экрана (ТЗ, раздел 4). Компоненты независимы от фона.
@@ -35,6 +36,7 @@ class NordicDashboard extends StatelessWidget {
     required this.status,
     required this.speed,
     required this.heading,
+    required this.aurora,
     required this.camCount,
     this.demo = false,
     this.topBar,
@@ -52,6 +54,8 @@ class NordicDashboard extends StatelessWidget {
   final RadarStats stats;
   final RadarStatus status;
   final double speed, heading;
+  final AuroraStyle aurora;
+  double? get course => demo || d.heading != null ? heading : null;
   final String camCount;
   final bool demo;
 
@@ -69,7 +73,7 @@ class NordicDashboard extends StatelessWidget {
         Positioned(left: W * 0.89 - H * 0.2, top: H * 0.06, width: H * 0.4, height: H * 0.4, child: const _Spot()),
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: math.max(H * 0.06, 44), child: topBar ?? NordicTopBar(status: status, camCount: camCount, demo: demo)),
         Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
-        Positioned(left: W * 0.84, top: H * 0.12, width: W * 0.10, height: H * 0.26, child: NordicCompass(heading: heading)),
+        Positioned(left: W * 0.825, top: H * 0.115, width: W * 0.13, height: H * 0.30, child: NordicCompass(heading: course, style: aurora)),
         Positioned.fill(
             child: CameraAlertOverlay(
           blips: demo
@@ -219,58 +223,23 @@ class NordicSpeed extends StatelessWidget {
   }
 }
 
-/// Компактный компас: N/E/S/W, тонкая шкала, стрелка курса, градусы под ним.
+/// Индикатор сторон света Forest Aurora и курс в градусах под ним.
 class NordicCompass extends StatelessWidget {
-  const NordicCompass({super.key, required this.heading});
-  final double heading;
+  const NordicCompass({super.key, required this.heading, required this.style});
+  final double? heading;
+  final AuroraStyle style;
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, b) {
-      final dd = math.min(b.maxWidth, b.maxHeight * 0.74);
+      final dd = math.min(b.maxWidth, b.maxHeight * 0.80);
+      final h = heading;
       return Column(children: [
-        SizedBox(width: dd, height: dd, child: CustomPaint(painter: _CompassP(heading))),
-        SizedBox(height: b.maxHeight * 0.04),
-        Text('${heading.round() % 360}°', style: NordicTheme.t(b.maxHeight * 0.13)),
+        SizedBox(width: dd, height: dd, child: ForestAurora(heading: h, style: style)),
+        SizedBox(height: b.maxHeight * 0.035),
+        Text(h == null ? '—' : '${h.round() % 360}°', style: NordicTheme.t(b.maxHeight * 0.115)),
       ]);
     });
   }
-}
-
-class _CompassP extends CustomPainter {
-  _CompassP(this.h);
-  final double h;
-  @override
-  void paint(Canvas c, Size s) {
-    final ctr = s.center(Offset.zero), r = s.width / 2 - 2;
-    c.drawCircle(ctr, r, Paint()..color = NordicTheme.hud.withValues(alpha: 0.35));
-    c.drawCircle(ctr, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = NordicTheme.text.withValues(alpha: 0.85));
-    for (var d = 0; d < 360; d += 30) {
-      if (d % 90 == 0) continue;
-      final a = d * math.pi / 180 - math.pi / 2;
-      final v = Offset(math.cos(a), math.sin(a));
-      c.drawLine(ctr + v * (r - 2), ctr + v * (r - r * 0.1), Paint()..strokeWidth = 1.2..color = NordicTheme.text2);
-    }
-    const n = {0: 'N', 90: 'E', 180: 'S', 270: 'W'};
-    for (final e in n.entries) {
-      final a = e.key * math.pi / 180 - math.pi / 2;
-      final tp = TextPainter(text: TextSpan(text: e.value, style: NordicTheme.t(r * 0.27)), textDirection: TextDirection.ltr)..layout();
-      tp.paint(c, ctr + Offset(math.cos(a), math.sin(a)) * (r * 0.74) - Offset(tp.width / 2, tp.height / 2));
-    }
-    c.save();
-    c.translate(ctr.dx, ctr.dy);
-    c.rotate(h * math.pi / 180);
-    final p = Path()
-      ..moveTo(0, -r * 0.48)
-      ..lineTo(r * 0.2, r * 0.22)
-      ..lineTo(0, r * 0.1)
-      ..lineTo(-r * 0.2, r * 0.22)
-      ..close();
-    c.drawPath(p, Paint()..color = NordicTheme.accent);
-    c.restore();
-  }
-
-  @override
-  bool shouldRepaint(_CompassP o) => o.h != h;
 }
 
 // ignore: unused_element
@@ -419,6 +388,7 @@ class NordicPortrait extends StatelessWidget {
     required this.status,
     required this.speed,
     required this.heading,
+    required this.aurora,
     this.demo = false,
     this.overlay,
     this.blink = false,
@@ -430,6 +400,8 @@ class NordicPortrait extends StatelessWidget {
   final RadarStats stats;
   final RadarStatus status;
   final double speed, heading;
+  final AuroraStyle aurora;
+  double? get course => demo || d.heading != null ? heading : null;
   final bool demo;
   final Widget? overlay;
 
@@ -478,7 +450,7 @@ class NordicPortrait extends StatelessWidget {
             ),
           ),
           Positioned(right: W * 0.04 - cd * 0.35, top: sceneTop + H * 0.015 - cd * 0.3, width: cd * 1.7, height: cd * 1.9, child: const _Spot()),
-          Positioned(right: W * 0.04, top: sceneTop + H * 0.015, width: cd, height: cd * 1.32, child: NordicCompass(heading: heading)),
+          Positioned(right: W * 0.04, top: sceneTop + H * 0.015, width: cd, height: cd * 1.28, child: NordicCompass(heading: course, style: aurora)),
           Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
           if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
         ]);
