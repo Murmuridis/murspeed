@@ -520,7 +520,7 @@ class _PortraitStats extends StatelessWidget {
       Widget hd() => Container(height: 1, color: NordicTheme.line.withValues(alpha: 0.25));
       Widget vd() => Container(width: 1, margin: EdgeInsets.symmetric(vertical: h * 0.18), color: NordicTheme.line.withValues(alpha: 0.25));
       if (alert) {
-        return Container(decoration: NordicCamAlert.deco(h * 0.35, alert: true, on: blink), child: Center(child: NordicCamAlert.content(d, h * 1.5, compact: true)));
+        return Container(decoration: NordicCamAlert.deco(h * 0.35, alert: true, on: blink), child: NordicCamAlert.content(d, h * 1.5, compact: true));
       }
       return Container(
         decoration: BoxDecoration(
@@ -546,9 +546,45 @@ class NordicCamAlert {
   /// Содержимое панели во время тревоги.
   static Widget content(DesignData d, double h0, {bool compact = false}) => LayoutBuilder(builder: (context, c) {
         // размер от высоты, но не шире, чем помещается
+        if (compact) return _tall(d, c.maxWidth, c.maxHeight);
         final h = math.min(h0, c.maxWidth / 6.2);
-        return _content(d, h, compact: compact);
+        return _content(d, h);
       });
+
+  /// Портрет: подпись и лимит сверху, крупный отсчёт, полоска снизу.
+  static Widget _tall(DesignData d, double w, double h) {
+    final dist = d.camDist!;
+    final shown = (dist / 10).round() * 10;
+    final overCam = d.camMax != null && d.speed > d.camMax! + 2;
+    final u = h / 4.2;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: w * 0.06, vertical: u * 0.3),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(children: [
+          Icon(d.camPolice ? Icons.local_police_outlined : Icons.photo_camera_outlined, color: NordicTheme.red, size: u * 0.8),
+          SizedBox(width: u * 0.3),
+          Expanded(child: Text(d.camLabel!, maxLines: 1, overflow: TextOverflow.ellipsis, style: NordicTheme.t(u * 0.55, color: NordicTheme.text2))),
+          if (d.camMax != null) limitSign(d.camMax, u * 1.1),
+        ]),
+        SizedBox(height: u * 0.2),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text('$shown м', style: NordicTheme.t(u * 1.35, w: FontWeight.w700)),
+          if (overCam) ...[SizedBox(width: u * 0.3), Icon(Icons.arrow_downward, color: NordicTheme.red, size: u)],
+        ]),
+        SizedBox(height: u * 0.3),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(u),
+          child: SizedBox(
+            height: u * 0.18,
+            child: Stack(children: [
+              Positioned.fill(child: Container(color: NordicTheme.line.withValues(alpha: 0.25))),
+              FractionallySizedBox(widthFactor: (dist / 500).clamp(0.0, 1.0), child: Container(color: NordicTheme.red)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
 
   static Widget _content(DesignData d, double h, {bool compact = false}) {
     final dist = d.camDist!;
