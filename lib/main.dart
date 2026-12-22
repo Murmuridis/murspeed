@@ -11,6 +11,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'alerts.dart';
 import 'battery_chip.dart';
+import 'cam_fullscreen.dart';
 import 'camera_store.dart';
 import 'bubble.dart';
 import 'drive.dart';
@@ -231,7 +232,8 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: Stack(fit: StackFit.expand, children: [
+        SafeArea(
         child: ListenableBuilder(
           listenable:
               Listenable.merge(
@@ -363,6 +365,22 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           },
         ),
       ),
+        // камера ближе 500 м — предупреждение на весь экран, во всех интерфейсах
+        ListenableBuilder(
+          listenable: Listenable.merge([widget.ctrl, widget.settings]),
+          builder: (context, _) {
+            final l = widget.settings.layout;
+            final land = MediaQuery.of(context).orientation == Orientation.landscape;
+            final mirrored = !((land && l >= 6) || l >= 10);
+            return CamFullscreen(
+              ctrl: widget.ctrl,
+              data: () => _designData(widget.ctrl),
+              hideType: widget.settings.franceMode,
+              wrap: (w) => mirrored ? _hud(w) : w,
+            );
+          },
+        ),
+      ]),
     );
   }
 

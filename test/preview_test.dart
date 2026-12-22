@@ -9,7 +9,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murspeed/xv/forest_aurora.dart';
 import 'package:murspeed/xv/xv_screen.dart';
+import 'package:murspeed/cam_fullscreen.dart';
 import 'package:murspeed/designs.dart';
+import 'package:murspeed/models.dart';
 import 'package:murspeed/radar_family.dart';
 
 Future<void> _font(String family, List<String> files) async {
@@ -116,6 +118,30 @@ void main() {
           garland: v == 0 ? const SizedBox(height: 70) : null,
         );
 
+    {
+      final g = CamGate(), t0 = DateTime(2026);
+      Hazard hz(String id, double lat) => Hazard(id: id, lat: lat, lon: 5, kind: HazardKind.camera, label: '', source: 't');
+      expect(g.show(hz('a', 51), 501, t0), false);
+      expect(g.show(null, null, t0), false);
+      expect(g.show(hz('a', 51), 500, t0), true);
+      g.dismiss(hz('a', 51), t0);
+      expect(g.show(hz('a', 51), 300, t0), false);
+      expect(g.show(hz('dup', 51.0005), 300, t0), false); // та же камера из другого источника
+      expect(g.show(hz('b', 51.01), 300, t0), true); // следующая камера
+      g.dismiss(hz('b', 51.01), t0);
+      expect(g.show(hz('b', 51.01), 300, t0.add(const Duration(minutes: 5))), true);
+
+      DesignData fd(double sp, int dist, int? max, [String label = 'Камера скорости']) => DesignData(
+          speed: sp, unit: 'км/ч', limit: 50, over: false, heading: 0, camLabel: label, camDist: dist,
+          camColor: Colors.red, camPolice: false, camMax: max, camFrac: 0);
+      await shot('full_land', CamFullView(d: fd(62, 350, 50)));
+      await shot('full_land_ok', CamFullView(d: fd(118, 120, 120, 'Контроль средней скорости')));
+      await shot('full_land_nolim', CamFullView(d: fd(62, 500, null)));
+      tester.view.physicalSize = const Size(1080, 2340);
+      await shot('full_port', CamFullView(d: fd(62, 350, 50)));
+      await shot('full_port_nolim', CamFullView(d: fd(118, 60, null, 'Контроль средней скорости')));
+      tester.view.physicalSize = const Size(2340, 1080);
+    }
     await shot('glass', screen(0, data()));
     await shot('outline', screen(1, data()));
     await shot('neon', screen(2, data()));

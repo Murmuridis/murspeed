@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murspeed/alerts.dart';
+import 'package:murspeed/cam_fullscreen.dart';
 import 'package:murspeed/camera_store.dart';
 import 'package:murspeed/drive.dart';
 import 'package:murspeed/fuel_api.dart';
@@ -91,7 +92,7 @@ void main() {
       ..gpsStatus = 'GPS: ок'
       ..blips = [Blip(h1, 1000, -38), Blip(h2, 420, 34)]
       ..target = h2
-      ..targetDist = 420
+      ..targetDist = 620
       ..tripKm = 12.4
       ..lastFixAt = DateTime.now();
     final st = Station(
@@ -145,6 +146,19 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2340);
       await shot('layout_${n}_port');
     }
+    // предупреждение на весь экран: появляется ближе 500 м и убирается касанием
+    settings.put('layout', 0);
+    tester.view.physicalSize = const Size(2340, 1080);
+    expect(find.byType(CamFullView), findsNothing);
+    ctrl.targetDist = 350;
+    await shot('full_live');
+    expect(find.byType(CamFullView), findsOneWidget);
+    await tester.tap(find.byType(CamFullView));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(CamFullView), findsNothing);
+    ctrl.lastFixAt = DateTime.now();
+    ctrl.targetDist = 620;
+    print('CAMFULL_OK');
     ctrl.wx.points = [
       WxPoint(km: 0, temp: 2, code: 3, precip: 0, snow: 0, wind: 10, gust: 20, visibility: 20000, humidity: 80),
       WxPoint(km: 10, temp: 1, code: 3, precip: 0, snow: 0, wind: 10, gust: 20, visibility: 20000, humidity: 85),
