@@ -73,7 +73,7 @@ class ForestAurora extends StatelessWidget {
               e.value.$2,
               e.value.$3 * s * 1.9,
               Opacity(
-                opacity: heading == null ? 0.85 : 0.55 + 0.45 * weight(e.key, heading),
+                opacity: heading == null ? 0.85 : 0.70 + 0.30 * weight(e.key, heading),
                 child: Image.asset('assets/xv/fa_${large ? 'b' : 'n'}_${e.key}.png', filterQuality: FilterQuality.medium),
               ),
             ),
