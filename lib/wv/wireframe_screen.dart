@@ -369,9 +369,10 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   Widget _noteView(double h, double maxW) {
     // ближе 500 м камера уже в нижней панели — плашку не дублируем
     if (_alertLevel > 0 && !NordicCamAlert.active(widget.d, _lost)) return _camBanner(h, maxW);
+    final camNear = NordicCamAlert.active(widget.d, _lost);
     final wd = widget.status.weather?.danger;
-    if (wd != null && !_lost) return _wxBanner(wd, h, maxW);
-    final fa = _fuelAhead;
+    if (wd != null && !_lost && !camNear) return _wxBanner(wd, h, maxW);
+    final fa = camNear ? null : _fuelAhead;
     if (fa != null && !_lost && widget.status.gpsOk) return _fuelBanner(fa, h, maxW);
     final st = widget.status;
     String? note;
