@@ -511,7 +511,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
           XvSettings.save();
         },
         icon: Icon(dir < 0 ? Icons.chevron_left : Icons.chevron_right, color: XvTheme.text2));
-    final value = Text(v, maxLines: 1, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14));
+    final value = FittedBox(fit: BoxFit.scaleDown, child: Text(v, maxLines: 1, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14)));
     return LayoutBuilder(builder: (context, b) {
       // узкая карточка меню: подпись над переключателем
       if (b.maxWidth < 240) {
