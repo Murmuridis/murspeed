@@ -9,10 +9,11 @@ import '../designs.dart';
 import '../fuel_api.dart';
 import '../fuel_nav.dart';
 import '../weather.dart';
+import '../xv/forest_aurora.dart';
 import '../xv/nordic.dart';
+import '../xv/xv_screen.dart' show XvSettings;
 import '../radar_family.dart';
 import 'car_painter.dart';
-import 'compass_widget.dart';
 import 'radar_overlay.dart';
 import 'road_renderer.dart';
 import 'speed_widget.dart';
@@ -65,6 +66,9 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   void initState() {
     super.initState();
     _loadNav();
+    XvSettings.load().then((_) {
+      if (mounted) setState(() {});
+    });
     _speed = widget.d.speed;
     _heading = widget.d.heading ?? 0;
     if (widget.animate) _ticker = createTicker(_tick)..start();
@@ -206,7 +210,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             builder: (context, _, __) => Stack(children: [
               Positioned(left: 0, right: 0, bottom: 0, height: sceneH, child: _roadStack(mw, sceneH)),
               Positioned(left: 0, right: 0, top: 8, child: Center(child: _noteView(mh, mw - 16))),
-              Positioned(right: 6, top: 4, width: cs, height: cs, child: WvCompass(heading: _heading)),
+              Positioned(right: 6, top: 4, width: cs, height: cs, child: ForestAurora(heading: widget.d.heading == null ? null : _heading, style: XvSettings.aurora)),
             ]),
           );
         }),
@@ -450,7 +454,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(child: _roadStack(w, h)),
-          Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: WvCompass(heading: _heading)),
+          Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: ForestAurora(heading: widget.d.heading == null ? null : _heading, style: XvSettings.aurora)),
         ]);
       });
 }

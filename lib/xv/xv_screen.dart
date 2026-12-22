@@ -109,6 +109,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
 
   bool get _motion => widget.animate && !XvSettings.reduced;
 
+  double? get _course => widget.d.heading == null ? null : _heading;
+
   @override
   void initState() {
     super.initState();
@@ -264,7 +266,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               stats: widget.stats,
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
-              heading: _heading,
+              course: _course,
+              aurora: XvSettings.aurora,
               clockMode: _clockMode,
               onTimeTap: () => setState(() => _clockMode = !_clockMode),
               menu: _menu,
@@ -297,7 +300,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               Positioned.fill(child: Container(color: XvTheme.night)),
               Positioned(left: 0, right: 0, bottom: 0, height: sh, child: _scene(bb.maxWidth, sh)),
               Positioned(left: 0, right: 0, top: 0, height: bb.maxHeight * 0.62, child: _speedView()),
-              Positioned(right: 6, top: 4, width: cs, height: cs * 1.25, child: XvCompass(heading: _heading)),
+              Positioned(right: 6, top: 4, width: cs, height: cs * 1.25, child: NordicCompass(heading: _course, style: XvSettings.aurora)),
               Positioned(left: 8, top: math.max(bb.maxHeight * 0.34, bb.maxHeight - sh - 250), child: _menuPanel()),
             ]),
           );
@@ -490,37 +493,36 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
             final i = l.indexOf(XvSettings.sceneSec);
             XvSettings.sceneSec = l[((i < 0 ? 1 : i) + dir).clamp(0, l.length - 1)];
           }),
-          _stepper('Стороны света', XvSettings.aurora.title, (dir) {
-            const v = AuroraStyle.values;
-            XvSettings.aurora = v[(XvSettings.aurora.index + dir + v.length) % v.length];
-          }),
         ],
+        _stepper('Стороны света', XvSettings.aurora.title, (dir) {
+          const v = AuroraStyle.values;
+          XvSettings.aurora = v[(XvSettings.aurora.index + dir + v.length) % v.length];
+        }),
       ]);
 
   static String _secText(double s) => s < 60 ? '${s.round()} с' : '${(s / 60).round()} мин';
 
-  Widget _stepper(String t, String v, void Function(int) f) => SizedBox(
-        height: 38,
-        child: Row(children: [
-          const SizedBox(width: 12),
-          Expanded(child: Text(t, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 14))),
-          IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                setState(() => f(-1));
-                XvSettings.save();
-              },
-              icon: const Icon(Icons.chevron_left, color: XvTheme.text2)),
-          SizedBox(width: 84, child: Text(v, maxLines: 1, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14))),
-          IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                setState(() => f(1));
-                XvSettings.save();
-              },
-              icon: const Icon(Icons.chevron_right, color: XvTheme.text2)),
-        ]),
-      );
+  Widget _stepper(String t, String v, void Function(int) f) {
+    final label = Text(t, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 14));
+    Widget arrow(int dir) => IconButton(
+        visualDensity: VisualDensity.compact,
+        onPressed: () {
+          setState(() => f(dir));
+          XvSettings.save();
+        },
+        icon: Icon(dir < 0 ? Icons.chevron_left : Icons.chevron_right, color: XvTheme.text2));
+    final value = Text(v, maxLines: 1, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14));
+    return LayoutBuilder(builder: (context, b) {
+      // узкая карточка меню: подпись над переключателем
+      if (b.maxWidth < 240) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.only(left: 12, top: 6), child: label),
+          SizedBox(height: 38, child: Row(children: [arrow(-1), Expanded(child: value), arrow(1)])),
+        ]);
+      }
+      return SizedBox(height: 38, child: Row(children: [const SizedBox(width: 12), Expanded(child: label), arrow(-1), SizedBox(width: 84, child: value), arrow(1)]));
+    });
+  }
 
   Widget _cameraList() {
     final list = widget.blips.where((b) => !b.fuel).toList()..sort((a, b) => a.dist.compareTo(b.dist));

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../designs.dart';
 import '../radar_family.dart';
+import 'forest_aurora.dart';
 import 'nordic.dart';
 
 /// Christmas Vision, этап 1: экран по эталону 1672×941.
@@ -20,7 +21,8 @@ class XvRef extends StatelessWidget {
     required this.stats,
     required this.status,
     required this.speed,
-    required this.heading,
+    required this.course,
+    required this.aurora,
     required this.clockMode,
     required this.onTimeTap,
     required this.menu,
@@ -37,7 +39,9 @@ class XvRef extends StatelessWidget {
   final List<RadarBlip> blips;
   final RadarStats stats;
   final RadarStatus status;
-  final double speed, heading;
+  final double speed;
+  final double? course; // null — курс неизвестен
+  final AuroraStyle aurora;
   final bool clockMode;
   final VoidCallback onTimeTap;
   final int menu;
@@ -218,13 +222,14 @@ class XvRef extends StatelessWidget {
       }
       if (cardW != null) marks.add(cardW);
 
-      // ---------- компас ----------
+      // ---------- стороны света ----------
+      final hdg = course;
       final compass = Positioned(
-        left: rx(1514) - 130 * k, top: y(211) - 130 * k, width: 260 * k, height: 260 * k,
-        child: CustomPaint(painter: _CompassPainter(k: k, heading: heading)),
+        left: rx(1514) - 106 * k, top: y(112), width: 212 * k, height: 212 * k,
+        child: ForestAurora(heading: hdg, style: aurora),
       );
-      final deg = Positioned(left: rx(1522) - 100 * k, top: y(357) - 30 * k, width: 200 * k, height: 60 * k,
-          child: Center(child: Text('${heading.round() % 360}°', style: ts(47))));
+      final deg = Positioned(left: rx(1514) - 100 * k, top: y(357) - 30 * k, width: 200 * k, height: 60 * k,
+          child: Center(child: Text(hdg == null ? '—' : '${hdg.round() % 360}°', style: ts(47))));
 
       // ---------- нижняя панель ----------
       final prot = status.protection;
@@ -477,59 +482,6 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter o) => false;
-}
-
-class _CompassPainter extends CustomPainter {
-  _CompassPainter({required this.k, required this.heading});
-  final double k, heading;
-  @override
-  void paint(Canvas c, Size s) {
-    final ctr = s.center(Offset.zero), r = 112 * k;
-    c.drawCircle(ctr, r, Paint()..color = const Color(0xFF061326).withValues(alpha: 0.35));
-    c.drawCircle(ctr, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 10 * k..color = XvRef.iceBlue.withValues(alpha: 0.55)..maskFilter = MaskFilter.blur(BlurStyle.normal, 8 * k));
-    c.drawCircle(ctr, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.2 * k..color = const Color(0xFFEAF7FF));
-    // этап 1: шкала как на эталоне — север вверху
-    for (var deg = 0; deg < 360; deg += 15) {
-      if (deg % 90 == 0) continue;
-      final a = deg * math.pi / 180 - math.pi / 2;
-      final dir = Offset(math.cos(a), math.sin(a));
-      final len = (deg % 45 == 0 ? 16 : 11) * k;
-      c.drawLine(ctr + dir * (r - 7 * k), ctr + dir * (r - 7 * k - len), Paint()..strokeWidth = 2 * k..color = Colors.white.withValues(alpha: 0.9));
-    }
-    const names = {0: 'N', 90: 'E', 180: 'S', 270: 'W'};
-    for (final e in names.entries) {
-      final a = e.key * math.pi / 180 - math.pi / 2;
-      final dir = Offset(math.cos(a), math.sin(a));
-      final tp = TextPainter(text: TextSpan(text: e.value, style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: 33 * k, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout();
-      tp.paint(c, ctr + dir * (r * 0.66) - Offset(tp.width / 2, tp.height / 2));
-      _flake(c, ctr + dir * r, 13 * k);
-    }
-    // золотая стрелка с гранью — показывает курс
-    c.save();
-    c.translate(ctr.dx, ctr.dy);
-    c.rotate(heading * math.pi / 180);
-    c.translate(-ctr.dx, -ctr.dy);
-    final tip = ctr + Offset(0, -43 * k), bl = ctr + Offset(-29 * k, 31 * k), br = ctr + Offset(29 * k, 31 * k), notch = ctr + Offset(0, 18 * k);
-    c.drawPath(Path()..moveTo(tip.dx, tip.dy)..lineTo(bl.dx, bl.dy)..lineTo(notch.dx, notch.dy)..close(), Paint()..color = const Color(0xFFFFD98A));
-    c.drawPath(Path()..moveTo(tip.dx, tip.dy)..lineTo(br.dx, br.dy)..lineTo(notch.dx, notch.dy)..close(), Paint()..color = const Color(0xFFD99A2E));
-    c.restore();
-  }
-
-  void _flake(Canvas c, Offset p, double r) {
-    c.drawCircle(p, r * 0.9, Paint()..color = const Color(0xFF061326));
-    final pt = Paint()..strokeWidth = 1.8 * k..color = Colors.white..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 6; i++) {
-      final a = i * math.pi / 3;
-      final d = Offset(math.cos(a), math.sin(a));
-      c.drawLine(p, p + d * r, pt);
-      final m = p + d * r * 0.55;
-      c.drawLine(m, m + Offset.fromDirection(a + 0.8) * r * 0.3, pt);
-      c.drawLine(m, m + Offset.fromDirection(a - 0.8) * r * 0.3, pt);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CompassPainter o) => o.k != k || o.heading != heading;
 }
 
 class _ShieldPainter extends CustomPainter {
