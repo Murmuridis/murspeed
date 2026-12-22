@@ -39,7 +39,9 @@ class NordicDashboard extends StatelessWidget {
     this.demo = false,
     this.topBar,
     this.overlay,
+    this.blink = false,
   });
+  final bool blink; // фаза мигания тревоги
   final Widget scene;
   /// Своя верхняя строка (значки, как в прошлом дизайне); иначе — NordicTopBar.
   final Widget? topBar;
@@ -76,7 +78,7 @@ class NordicDashboard extends StatelessWidget {
           lost: !demo && status.gpsLost,
           instant: demo,
         )),
-        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection)),
+        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
         if (overlay != null) Positioned(left: W * 0.03, top: H * 0.12, width: math.max(260.0, W * 0.25), child: overlay!),
       ]);
     });
@@ -349,9 +351,11 @@ class _Pin extends StatelessWidget {
 
 /// Нижняя панель: средняя скорость, путь, текущее время, защита.
 class NordicBottomBar extends StatelessWidget {
-  const NordicBottomBar({super.key, required this.stats, required this.protection});
+  const NordicBottomBar({super.key, required this.stats, required this.protection, this.d, this.alert = false, this.blink = false});
   final RadarStats stats;
   final int protection;
+  final DesignData? d;
+  final bool alert, blink;
 
   @override
   Widget build(BuildContext context) {
@@ -378,12 +382,8 @@ class NordicBottomBar extends StatelessWidget {
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
-            decoration: BoxDecoration(
-              color: NordicTheme.hud.withValues(alpha: 0.78),
-              borderRadius: BorderRadius.circular(h * 0.32),
-              border: Border.all(color: NordicTheme.line.withValues(alpha: 0.3), width: 1),
-            ),
-            child: Row(children: [
+            decoration: NordicCamAlert.deco(h * 0.32, alert: alert, on: blink),
+            child: alert && d != null ? NordicCamAlert.content(d!, h) : Row(children: [
               cell(Icons.speed, 'Средняя скорость', stats.avg),
               div(),
               cell(Icons.route_outlined, 'Путь', stats.path),
@@ -421,7 +421,9 @@ class NordicPortrait extends StatelessWidget {
     required this.heading,
     this.demo = false,
     this.overlay,
+    this.blink = false,
   });
+  final bool blink;
   final Widget scene, topBar;
   final DesignData d;
   final List<RadarBlip> blips;
@@ -477,7 +479,7 @@ class NordicPortrait extends StatelessWidget {
           ),
           Positioned(right: W * 0.04 - cd * 0.35, top: sceneTop + H * 0.015 - cd * 0.3, width: cd * 1.7, height: cd * 1.9, child: const _Spot()),
           Positioned(right: W * 0.04, top: sceneTop + H * 0.015, width: cd, height: cd * 1.32, child: NordicCompass(heading: heading)),
-          Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection)),
+          Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
           if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
         ]);
       }),
@@ -486,9 +488,11 @@ class NordicPortrait extends StatelessWidget {
 }
 
 class _PortraitStats extends StatelessWidget {
-  const _PortraitStats({required this.stats, required this.protection});
+  const _PortraitStats({required this.stats, required this.protection, required this.d, this.alert = false, this.blink = false});
   final RadarStats stats;
   final int protection;
+  final DesignData d;
+  final bool alert, blink;
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, b) {
@@ -515,6 +519,9 @@ class _PortraitStats extends StatelessWidget {
       final pt = protection == 0 ? 'Активна' : (protection == 1 ? 'Ограничена' : 'Не работает');
       Widget hd() => Container(height: 1, color: NordicTheme.line.withValues(alpha: 0.25));
       Widget vd() => Container(width: 1, margin: EdgeInsets.symmetric(vertical: h * 0.18), color: NordicTheme.line.withValues(alpha: 0.25));
+      if (alert) {
+        return Container(decoration: NordicCamAlert.deco(h * 0.35, alert: true, on: blink), child: Center(child: NordicCamAlert.content(d, h * 1.5, compact: true)));
+      }
       return Container(
         decoration: BoxDecoration(
           color: NordicTheme.hud.withValues(alpha: 0.85),
@@ -529,4 +536,63 @@ class _PortraitStats extends StatelessWidget {
       );
     });
   }
+}
+
+
+/// Тревога камеры в нижней панели: ближе 500 м панель мигает и показывает камеру и отсчёт 500 → 0 м.
+class NordicCamAlert {
+  static bool active(DesignData d, bool lost) => !lost && d.camLabel != null && d.camDist != null && d.camDist! <= 500;
+
+  /// Содержимое панели во время тревоги.
+  static Widget content(DesignData d, double h, {bool compact = false}) {
+    final dist = d.camDist!;
+    final shown = (dist / 10).round() * 10;
+    final overCam = d.camMax != null && d.speed > d.camMax! + 2;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: h * 0.3),
+      child: Row(children: [
+        Container(
+          width: h * 0.62,
+          height: h * 0.62,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: NordicTheme.red, width: 2)),
+          child: Icon(d.camPolice ? Icons.local_police_outlined : Icons.photo_camera_outlined, color: NordicTheme.red, size: h * 0.34),
+        ),
+        SizedBox(width: h * 0.25),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(d.camLabel!, style: NordicTheme.t(h * (compact ? 0.2 : 0.22), color: NordicTheme.text2))),
+            SizedBox(height: h * 0.08),
+            // отсчёт до камеры: полоска от 500 м к нулю
+            ClipRRect(
+              borderRadius: BorderRadius.circular(h),
+              child: SizedBox(
+                height: h * 0.07,
+                child: Stack(children: [
+                  Positioned.fill(child: Container(color: NordicTheme.line.withValues(alpha: 0.25))),
+                  FractionallySizedBox(widthFactor: (dist / 500).clamp(0.0, 1.0), child: Container(color: NordicTheme.red)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        SizedBox(width: h * 0.3),
+        Text('$shown м', style: NordicTheme.t(h * (compact ? 0.42 : 0.46), w: FontWeight.w700)),
+        if (d.camMax != null) ...[
+          SizedBox(width: h * 0.25),
+          limitSign(d.camMax, h * 0.6),
+        ],
+        if (overCam) ...[
+          SizedBox(width: h * 0.15),
+          Icon(Icons.arrow_downward, color: NordicTheme.red, size: h * 0.4),
+        ],
+      ]),
+    );
+  }
+
+  /// Подложка панели: при тревоге мигает красным (≈1,5 раза в секунду).
+  static BoxDecoration deco(double radius, {required bool alert, required bool on}) => BoxDecoration(
+        color: alert ? Color.lerp(NordicTheme.hud, const Color(0xFF3A0A10), on ? 0.85 : 0.25)!.withValues(alpha: 0.88) : NordicTheme.hud.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: alert ? NordicTheme.red.withValues(alpha: on ? 1 : 0.45) : NordicTheme.line.withValues(alpha: 0.3), width: alert ? 2 : 1),
+      );
 }

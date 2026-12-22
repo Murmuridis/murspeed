@@ -200,6 +200,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               scene: _journey(),
               topBar: _nordicTop(),
               overlay: _nordicOverlay(),
+              blink: (_t * 3).floor().isEven,
               d: widget.d,
               blips: widget.blips,
               stats: XvSettings.demo ? const RadarStats(avg: '76 км/ч', path: '56,8 км', dangers: '', time: '18:42') : widget.stats,
@@ -227,6 +228,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               // верхняя строка как в прошлом дизайне: снежинка и только значки
               topBar: _nordicTop(),
               overlay: _nordicOverlay(),
+              blink: (_t * 3).floor().isEven,
             ),
           );
         }
