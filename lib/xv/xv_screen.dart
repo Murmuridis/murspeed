@@ -23,8 +23,11 @@ class XvSettings {
   static int? previewMenu; // только для тестовых снимков
   static bool demo = false; // эталонные демо-данные (снимки в CI)
   static double? clockOverride; // для записи демо-ролика: часы путешествия и время
-  static const sceneSec = 16.0; // показ одной сцены
+  static const sceneSecClassic = 16.0; // показ одной сцены в классическом виде
+  static double sceneSec = 30.0; // показ одной сцены в Nordic (настраивается)
   static const fadeSec = 2.5; // плавная смена
+  static int fixedScene = -1; // Nordic: -1 — по кругу, иначе номер выбранной сцены
+  static const intervals = [15.0, 30.0, 60.0, 120.0, 300.0];
   static Future<void> load() async {
     if (_loaded) return;
     try {
@@ -33,6 +36,8 @@ class XvSettings {
       deer = p.getBool('xv_deer') ?? true;
       lights = p.getBool('xv_lights') ?? true;
       reduced = p.getBool('xv_reduced') ?? false;
+      sceneSec = p.getDouble('xv_scene_sec') ?? 30.0;
+      fixedScene = p.getInt('xv_scene_fixed') ?? -1;
       _loaded = true;
     } catch (_) {}
   }
@@ -44,6 +49,8 @@ class XvSettings {
       await p.setBool('xv_deer', deer);
       await p.setBool('xv_lights', lights);
       await p.setBool('xv_reduced', reduced);
+      await p.setDouble('xv_scene_sec', sceneSec);
+      await p.setInt('xv_scene_fixed', fixedScene);
     } catch (_) {}
   }
 }
@@ -127,7 +134,8 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     _t += s;
     _time += s;
     // путешествие идёт, пока едем; темп сцен от скорости не зависит
-    if (_speed > 3) _clock += s;
+    // классика: путешествие идёт, пока едем; Nordic: фоны меняются по времени
+    if (_speed > 3 || widget.nordic) _clock += s;
     _frame.value++;
   }
 
@@ -325,14 +333,20 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
 
   /// Сцена путешествия: какая показывается, какая следующая, смена и приближение.
   Widget _journey() {
-    const d = XvSettings.sceneSec, x = XvSettings.fadeSec;
+    final d = widget.nordic ? XvSettings.sceneSec : XvSettings.sceneSecClassic;
+    const x = XvSettings.fadeSec;
     // Nordic — чистые зимние пейзажи, классический вид — сцены с санями
     final n = widget.nordic ? XvLayers.roads.length : XvLayers.scenes.length;
     final off = widget.nordic ? XvLayers.roadBase : 0;
     var clock = XvSettings.clockOverride ?? _clock;
     var idx = (clock / d).floor();
     var u = clock - idx * d;
-    final cur = off + idx % n, next = off + (idx + 1) % n;
+    var cur = off + idx % n, next = off + (idx + 1) % n;
+    // выбранная вручную сцена — без смены
+    if (widget.nordic && XvSettings.fixedScene >= 0 && XvSettings.clockOverride == null) {
+      cur = next = off + XvSettings.fixedScene % n;
+      u = 0;
+    }
     XvLayers.keep(context, {cur, next}, () {
       if (mounted) setState(() {});
     });
@@ -456,9 +470,46 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
 
   Widget _christmasOptions() => Column(children: [
         _toggle('Снег', XvSettings.snow, (x) => XvSettings.snow = x),
-        _toggle('Огни и гирлянды', XvSettings.lights, (x) => XvSettings.lights = x),
+        if (!widget.nordic) _toggle('Огни и гирлянды', XvSettings.lights, (x) => XvSettings.lights = x),
         _toggle('Меньше движения', XvSettings.reduced, (x) => XvSettings.reduced = x),
+        if (widget.nordic) ...[
+          _stepper('Фон', XvSettings.fixedScene < 0 ? 'по кругу' : 'сцена ${XvSettings.fixedScene + 1}', (dir) {
+            // -1 «по кругу» → 0..11 → снова «по кругу»
+            final n = XvLayers.roads.length;
+            XvSettings.fixedScene = ((XvSettings.fixedScene + 1 + dir) % (n + 1) + n + 1) % (n + 1) - 1;
+          }),
+          _stepper('Смена фона', _secText(XvSettings.sceneSec), (dir) {
+            final l = XvSettings.intervals;
+            final i = l.indexOf(XvSettings.sceneSec);
+            XvSettings.sceneSec = l[((i < 0 ? 1 : i) + dir).clamp(0, l.length - 1)];
+          }),
+        ],
       ]);
+
+  static String _secText(double s) => s < 60 ? '${s.round()} с' : '${(s / 60).round()} мин';
+
+  Widget _stepper(String t, String v, void Function(int) f) => SizedBox(
+        height: 38,
+        child: Row(children: [
+          const SizedBox(width: 12),
+          Expanded(child: Text(t, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.snow, fontSize: 14))),
+          IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                setState(() => f(-1));
+                XvSettings.save();
+              },
+              icon: const Icon(Icons.chevron_left, color: XvTheme.text2)),
+          SizedBox(width: 74, child: Text(v, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Roboto', color: XvTheme.gold, fontSize: 14))),
+          IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                setState(() => f(1));
+                XvSettings.save();
+              },
+              icon: const Icon(Icons.chevron_right, color: XvTheme.text2)),
+        ]),
+      );
 
   Widget _cameraList() {
     final list = widget.blips.where((b) => !b.fuel).toList()..sort((a, b) => a.dist.compareTo(b.dist));

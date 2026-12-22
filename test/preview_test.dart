@@ -88,7 +88,7 @@ void main() {
       ));
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(Scaffold));
-        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/road01.jpg', 'assets/xv/road02.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
+        for (final a in ['assets/xv/scene01.jpg', 'assets/xv/scene02.jpg', 'assets/xv/winter01.jpg', 'assets/xv/winter02.jpg', 'assets/xv/winter03.jpg', 'assets/xv/winter04.jpg', 'assets/xv/winter05.jpg', 'assets/xv/winter06.jpg', 'assets/xv/winter07.jpg', 'assets/xv/winter08.jpg', 'assets/xv/winter09.jpg', 'assets/xv/winter10.jpg', 'assets/xv/winter11.jpg', 'assets/xv/winter12.jpg', 'assets/xv/sleigh.png', 'assets/xv/snowflake.png']) {
           await precacheImage(AssetImage(a), ctx);
         }
         await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -139,28 +139,31 @@ void main() {
       await shot('nordic_bg${k + 1}', screen(6, data(speed: 90)));
     }
     XvSettings.clockOverride = null;
-    // демо-ролик смены двух сцен: 7 с путешествия, 24 кадра в секунду
+    // демо-ролик Nordic: три смены фона подряд (для ролика сцена 5 с вместо 30), 15 кадров в секунду
     {
       Directory('preview/xv_frames').createSync(recursive: true);
-      for (var f = 0; f < 168; f++) {
-        XvSettings.clockOverride = 12.0 + f / 24;
+      final keepSec = XvSettings.sceneSec;
+      XvSettings.sceneSec = 5;
+      for (var f = 0; f < 233; f++) {
+        XvSettings.clockOverride = f / 15;
         final key = GlobalKey();
         await tester.pumpWidget(MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: ThemeData(fontFamily: 'Roboto', brightness: Brightness.dark),
-          home: Scaffold(backgroundColor: Colors.black, body: RepaintBoundary(key: key, child: screen(5, data(speed: 90)))),
+          home: Scaffold(backgroundColor: Colors.black, body: RepaintBoundary(key: key, child: screen(6, data(speed: 90)))),
         ));
         if (f == 0) await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
         await tester.pump();
         final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
         final bytes = await tester.runAsync(() async {
-          final img = await boundary.toImage(pixelRatio: 2.0);
+          final img = await boundary.toImage(pixelRatio: 1.6);
           final bd = await img.toByteData(format: ui.ImageByteFormat.png);
           return bd!.buffer.asUint8List();
         });
         File('preview/xv_frames/f${f.toString().padLeft(3, '0')}.png').writeAsBytesSync(bytes!);
       }
       XvSettings.clockOverride = null;
+      XvSettings.sceneSec = keepSec;
     }
     tester.view.physicalSize = const Size(2340, 1080);
     await shot('xmas', screen(5, data(speed: 90)));

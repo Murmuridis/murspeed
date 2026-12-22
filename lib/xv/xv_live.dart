@@ -21,19 +21,20 @@ class XvLayers {
     'assets/xv/scene11.jpg',
     'assets/xv/scene12.jpg',
   ];
-  /// 11 чистых зимних пейзажей для вида Nordic (без саней и интерфейса); номера 100–110.
+  /// 12 зимних дорог для вида Nordic (фон без интерфейса); номера 100–111.
   static const roads = [
-    'assets/xv/road01.jpg',
-    'assets/xv/road02.jpg',
-    'assets/xv/road03.jpg',
-    'assets/xv/road04.jpg',
-    'assets/xv/road05.jpg',
-    'assets/xv/road06.jpg',
-    'assets/xv/road07.jpg',
-    'assets/xv/road08.jpg',
-    'assets/xv/road09.jpg',
-    'assets/xv/road10.jpg',
-    'assets/xv/road11.jpg',
+    'assets/xv/winter01.jpg',
+    'assets/xv/winter02.jpg',
+    'assets/xv/winter03.jpg',
+    'assets/xv/winter04.jpg',
+    'assets/xv/winter05.jpg',
+    'assets/xv/winter06.jpg',
+    'assets/xv/winter07.jpg',
+    'assets/xv/winter08.jpg',
+    'assets/xv/winter09.jpg',
+    'assets/xv/winter10.jpg',
+    'assets/xv/winter11.jpg',
+    'assets/xv/winter12.jpg',
   ];
   static const roadBase = 100;
   static String path(int i) => i >= roadBase ? roads[i - roadBase] : scenes[i];
