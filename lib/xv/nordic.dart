@@ -544,7 +544,13 @@ class NordicCamAlert {
   static bool active(DesignData d, bool lost) => !lost && d.camLabel != null && d.camDist != null && d.camDist! <= 500;
 
   /// Содержимое панели во время тревоги.
-  static Widget content(DesignData d, double h, {bool compact = false}) {
+  static Widget content(DesignData d, double h0, {bool compact = false}) => LayoutBuilder(builder: (context, c) {
+        // размер от высоты, но не шире, чем помещается
+        final h = math.min(h0, c.maxWidth / 6.2);
+        return _content(d, h, compact: compact);
+      });
+
+  static Widget _content(DesignData d, double h, {bool compact = false}) {
     final dist = d.camDist!;
     final shown = (dist / 10).round() * 10;
     final overCam = d.camMax != null && d.speed > d.camMax! + 2;
@@ -576,15 +582,23 @@ class NordicCamAlert {
           ]),
         ),
         SizedBox(width: h * 0.3),
-        Text('$shown м', style: NordicTheme.t(h * (compact ? 0.42 : 0.46), w: FontWeight.w700)),
-        if (d.camMax != null) ...[
-          SizedBox(width: h * 0.25),
-          limitSign(d.camMax, h * 0.6),
-        ],
-        if (overCam) ...[
-          SizedBox(width: h * 0.15),
-          Icon(Icons.arrow_downward, color: NordicTheme.red, size: h * 0.4),
-        ],
+        Flexible(
+          flex: 0,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('$shown м', style: NordicTheme.t(h * (compact ? 0.42 : 0.46), w: FontWeight.w700)),
+              if (d.camMax != null) ...[
+                SizedBox(width: h * 0.25),
+                limitSign(d.camMax, h * 0.6),
+              ],
+              if (overCam) ...[
+                SizedBox(width: h * 0.15),
+                Icon(Icons.arrow_downward, color: NordicTheme.red, size: h * 0.4),
+              ],
+            ]),
+          ),
+        ),
       ]),
     );
   }
