@@ -258,6 +258,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               menuDetails: details,
               selected: _sel,
               onMarker: (i) => setState(() => _sel = i),
+              blink: (_t * 3).floor().isEven,
               scene: _journey(),
             );
           },

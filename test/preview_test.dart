@@ -127,6 +127,7 @@ void main() {
     await shot('xmas_ref', screen(5, data(speed: 90)));
     await shot('nordic', screen(6, data(speed: 90)));
     await shot('nordic_cam', screen(6, data(speed: 62, cam: true)));
+    await shot('xmas_cam', screen(5, data(speed: 62, cam: true)));
     tester.view.physicalSize = const Size(1080, 2340);
     await shot('nordic_p', screen(6, data(speed: 90)));
     await shot('nordic_p_cam', screen(6, data(speed: 62, cam: true)));

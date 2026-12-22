@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../designs.dart';
 import '../radar_family.dart';
+import 'nordic.dart';
 
 /// Christmas Vision, этап 1: экран по эталону 1672×941.
 /// Все координаты ниже — пиксели эталона. Левые элементы привязаны к левому краю,
@@ -29,7 +30,9 @@ class XvRef extends StatelessWidget {
     required this.scene,
     this.selected,
     this.onMarker,
+    this.blink = false,
   });
+  final bool blink; // фаза мигания тревоги камеры
   final DesignData d;
   final List<RadarBlip> blips;
   final RadarStats stats;
@@ -243,9 +246,13 @@ class XvRef extends StatelessWidget {
             ),
           );
       final timeVal = clockMode ? stats.time : (stats.trip ?? stats.time);
+      final camAlert = NordicCamAlert.active(d, !demo && status.gpsLost);
       final bottom = Positioned(
         left: lx(40), right: W - rx(1640), top: y(783), height: 132 * k,
-        child: _Glass(k: k, radius: 62, frost: true, child: Stack(children: [
+        child: camAlert
+            // ближе 500 м: панель мигает и показывает камеру и отсчёт
+            ? Container(decoration: NordicCamAlert.deco(62 * k, alert: true, on: blink), child: NordicCamAlert.content(d, 132 * k))
+            : _Glass(k: k, radius: 62, frost: true, child: Stack(children: [
           block(160, 88, const CustomPaint(painter: _GaugePainter()), 233, 'Средняя скорость', stats.avg),
           Positioned(left: px(490), top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),
           block(597, 72, const CustomPaint(painter: _PathPainter()), 665, 'Путь', stats.path),

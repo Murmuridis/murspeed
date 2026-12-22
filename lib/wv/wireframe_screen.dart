@@ -9,6 +9,7 @@ import '../designs.dart';
 import '../fuel_api.dart';
 import '../fuel_nav.dart';
 import '../weather.dart';
+import '../xv/nordic.dart';
 import '../radar_family.dart';
 import 'car_painter.dart';
 import 'compass_widget.dart';
@@ -135,7 +136,15 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
 
   Widget _panel({required bool grid}) => ValueListenableBuilder<int>(
       valueListenable: _frame,
-      builder: (context, _, __) => WvTripPanel(
+      builder: (context, _, __) => NordicCamAlert.active(widget.d, _lost)
+          // ближе 500 м: вся панель мигает и показывает камеру, отсчёт и скорость
+          ? LayoutBuilder(
+              builder: (context, c) => Container(
+                decoration: NordicCamAlert.deco(grid ? 22 : c.maxHeight * 0.3, alert: true, on: (_time * 3).floor().isEven),
+                child: NordicCamAlert.content(widget.d, c.maxHeight, compact: grid, speed: _speed),
+              ),
+            )
+          : WvTripPanel(
         speed: _speed,
         alert: _alertColor,
         camLimit: _alertLevel > 0 ? widget.d.camMax : null,
@@ -358,7 +367,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
 
   /// Плашка состояния GPS (скорость теперь в нижней панели).
   Widget _noteView(double h, double maxW) {
-    if (_alertLevel > 0) return _camBanner(h, maxW);
+    // ближе 500 м камера уже в нижней панели — плашку не дублируем
+    if (_alertLevel > 0 && !NordicCamAlert.active(widget.d, _lost)) return _camBanner(h, maxW);
     final wd = widget.status.weather?.danger;
     if (wd != null && !_lost) return _wxBanner(wd, h, maxW);
     final fa = _fuelAhead;

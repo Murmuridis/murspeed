@@ -544,15 +544,16 @@ class NordicCamAlert {
   static bool active(DesignData d, bool lost) => !lost && d.camLabel != null && d.camDist != null && d.camDist! <= 500;
 
   /// Содержимое панели во время тревоги.
-  static Widget content(DesignData d, double h0, {bool compact = false}) => LayoutBuilder(builder: (context, c) {
+  /// [speed] — показать текущую скорость в начале (для видов, где скорость живёт в нижней панели).
+  static Widget content(DesignData d, double h0, {bool compact = false, double? speed}) => LayoutBuilder(builder: (context, c) {
         // размер от высоты, но не шире, чем помещается
-        if (compact) return _tall(d, c.maxWidth, c.maxHeight);
-        final h = math.min(h0, c.maxWidth / 6.2);
-        return _content(d, h);
+        if (compact) return _tall(d, c.maxWidth, c.maxHeight, speed: speed);
+        final h = math.min(h0, c.maxWidth / (speed == null ? 6.2 : 8.0));
+        return _content(d, h, speed: speed);
       });
 
   /// Портрет: подпись и лимит сверху, крупный отсчёт, полоска снизу.
-  static Widget _tall(DesignData d, double w, double h) {
+  static Widget _tall(DesignData d, double w, double h, {double? speed}) {
     final dist = d.camDist!;
     final shown = (dist / 10).round() * 10;
     final overCam = d.camMax != null && d.speed > d.camMax! + 2;
@@ -568,6 +569,11 @@ class NordicCamAlert {
         ]),
         SizedBox(height: u * 0.2),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          if (speed != null) ...[
+            Text('${speed.round()}', style: NordicTheme.t(u * 1.35, w: FontWeight.w700, color: overCam ? NordicTheme.red : NordicTheme.text)),
+            Text(' км/ч', style: NordicTheme.t(u * 0.5, color: NordicTheme.text2)),
+            Container(width: 1, height: u, margin: EdgeInsets.symmetric(horizontal: u * 0.4), color: NordicTheme.line.withValues(alpha: 0.4)),
+          ],
           Text('$shown м', style: NordicTheme.t(u * 1.35, w: FontWeight.w700)),
           if (overCam) ...[SizedBox(width: u * 0.3), Icon(Icons.arrow_downward, color: NordicTheme.red, size: u)],
         ]),
@@ -586,13 +592,18 @@ class NordicCamAlert {
     );
   }
 
-  static Widget _content(DesignData d, double h, {bool compact = false}) {
+  static Widget _content(DesignData d, double h, {bool compact = false, double? speed}) {
     final dist = d.camDist!;
     final shown = (dist / 10).round() * 10;
     final overCam = d.camMax != null && d.speed > d.camMax! + 2;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: h * 0.3),
       child: Row(children: [
+        if (speed != null) ...[
+          Text('${speed.round()}', style: NordicTheme.t(h * 0.56, w: FontWeight.w700, color: overCam ? NordicTheme.red : NordicTheme.text)),
+          Text(' км/ч', style: NordicTheme.t(h * 0.2, color: NordicTheme.text2)),
+          Container(width: 1, height: h * 0.5, margin: EdgeInsets.symmetric(horizontal: h * 0.3), color: NordicTheme.line.withValues(alpha: 0.4)),
+        ],
         Container(
           width: h * 0.62,
           height: h * 0.62,
