@@ -568,7 +568,7 @@ class NordicCamAlert {
           if (d.camMax != null) limitSign(d.camMax, u * 1.1),
         ]),
         SizedBox(height: u * 0.2),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (speed != null) ...[
             Text('${speed.round()}', style: NordicTheme.t(u * 1.35, w: FontWeight.w700, color: overCam ? NordicTheme.red : NordicTheme.text)),
             Text(' км/ч', style: NordicTheme.t(u * 0.5, color: NordicTheme.text2)),
@@ -576,7 +576,7 @@ class NordicCamAlert {
           ],
           Text('$shown м', style: NordicTheme.t(u * 1.35, w: FontWeight.w700)),
           if (overCam) ...[SizedBox(width: u * 0.3), Icon(Icons.arrow_downward, color: NordicTheme.red, size: u)],
-        ]),
+        ])),
         SizedBox(height: u * 0.3),
         ClipRRect(
           borderRadius: BorderRadius.circular(u),
@@ -600,8 +600,10 @@ class NordicCamAlert {
       padding: EdgeInsets.symmetric(horizontal: h * 0.3),
       child: Row(children: [
         if (speed != null) ...[
-          Text('${speed.round()}', style: NordicTheme.t(h * 0.56, w: FontWeight.w700, color: overCam ? NordicTheme.red : NordicTheme.text)),
-          Text(' км/ч', style: NordicTheme.t(h * 0.2, color: NordicTheme.text2)),
+          FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text('${speed.round()}', style: NordicTheme.t(h * 0.56, w: FontWeight.w700, color: overCam ? NordicTheme.red : NordicTheme.text)),
+            Text(' км/ч', style: NordicTheme.t(h * 0.2, color: NordicTheme.text2)),
+          ])),
           Container(width: 1, height: h * 0.5, margin: EdgeInsets.symmetric(horizontal: h * 0.3), color: NordicTheme.line.withValues(alpha: 0.4)),
         ],
         Container(
