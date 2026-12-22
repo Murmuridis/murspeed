@@ -59,7 +59,7 @@ Widget limitSign(int? lim, double d) {
     ),
     child: Text('$lim',
         style: TextStyle(
-            color: Colors.black, fontSize: d * 0.4, fontWeight: FontWeight.w800)),
+            color: Colors.black, fontSize: d * (lim > 99 ? 0.32 : 0.4), fontWeight: FontWeight.w800)),
   );
 }
 
