@@ -138,7 +138,7 @@ void main() {
 
     tester.view.devicePixelRatio = 2.8;
     addTearDown(tester.view.reset);
-    for (var l = 0; l < 12; l++) {
+    for (var l = 0; l < 13; l++) {
       settings.put('layout', l);
       final n = l.toString().padLeft(2, '0');
       tester.view.physicalSize = const Size(2340, 1080);

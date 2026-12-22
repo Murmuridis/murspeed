@@ -8,7 +8,7 @@ import '../designs.dart';
 import '../radar_family.dart';
 import '../wv/radar_overlay.dart';
 import 'xv_hud.dart';
-import 'forest_aurora.dart';
+import 'compass_tape.dart';
 import 'nordic.dart';
 import 'xv_live.dart';
 import 'xv_ref.dart';
@@ -24,7 +24,6 @@ class XvSettings {
   static int? previewMenu; // только для тестовых снимков
   static bool demo = false; // эталонные демо-данные (снимки в CI)
   static double? demoHeading;
-  static AuroraStyle aurora = AuroraStyle.compact; // вид индикатора сторон света
   static double? clockOverride; // для записи демо-ролика: часы путешествия и время
   static const sceneSecClassic = 16.0; // показ одной сцены в классическом виде
   static double sceneSec = 30.0; // показ одной сцены в Nordic (настраивается)
@@ -41,7 +40,6 @@ class XvSettings {
       reduced = p.getBool('xv_reduced') ?? false;
       sceneSec = p.getDouble('xv_scene_sec') ?? 30.0;
       fixedScene = p.getInt('xv_scene_fixed') ?? -1;
-      aurora = AuroraStyle.values.asNameMap()[p.getString('xv_aurora')] ?? AuroraStyle.compact;
       _loaded = true;
     } catch (_) {}
   }
@@ -55,7 +53,6 @@ class XvSettings {
       await p.setBool('xv_reduced', reduced);
       await p.setDouble('xv_scene_sec', sceneSec);
       await p.setInt('xv_scene_fixed', fixedScene);
-      await p.setString('xv_aurora', aurora.name);
     } catch (_) {}
   }
 }
@@ -222,7 +219,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
               heading: XvSettings.demo ? XvSettings.demoHeading ?? 257 : _heading,
-              aurora: XvSettings.aurora,
               demo: XvSettings.demo,
             ),
           );
@@ -239,7 +235,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
               heading: XvSettings.demo ? XvSettings.demoHeading ?? 0 : _heading,
-              aurora: XvSettings.aurora,
               camCount: XvSettings.demo ? '32 103' : _camCount(widget.status.camText),
               demo: XvSettings.demo,
               // верхняя строка как в прошлом дизайне: снежинка и только значки
@@ -267,7 +262,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               status: widget.status,
               speed: XvSettings.demo ? widget.d.speed : _speed,
               course: _course,
-              aurora: XvSettings.aurora,
               clockMode: _clockMode,
               onTimeTap: () => setState(() => _clockMode = !_clockMode),
               menu: _menu,
@@ -288,7 +282,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
   Widget _portrait(BoxConstraints b) {
     final w = b.maxWidth, h = b.maxHeight;
     final panelH = (h * 0.2).clamp(118.0, 170.0);
-    final cs = w * 0.21;
     return Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 0), child: SizedBox(height: 40, child: radarStatusBar(widget.status, camIcon: true))),
       Expanded(
@@ -300,7 +293,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               Positioned.fill(child: Container(color: XvTheme.night)),
               Positioned(left: 0, right: 0, bottom: 0, height: sh, child: _scene(bb.maxWidth, sh)),
               Positioned(left: 0, right: 0, top: 0, height: bb.maxHeight * 0.62, child: _speedView()),
-              Positioned(right: 6, top: 4, width: cs, height: cs * 1.25, child: NordicCompass(heading: _course, style: XvSettings.aurora)),
+              Positioned(left: w * 0.16, right: w * 0.16, top: bb.maxHeight * 0.265, height: w * 0.11, child: CompassTape(heading: _course)),
               Positioned(left: 8, top: math.max(bb.maxHeight * 0.34, bb.maxHeight - sh - 250), child: _menuPanel()),
             ]),
           );
@@ -494,10 +487,6 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
             XvSettings.sceneSec = l[((i < 0 ? 1 : i) + dir).clamp(0, l.length - 1)];
           }),
         ],
-        _stepper('Стороны света', XvSettings.aurora.title, (dir) {
-          const v = AuroraStyle.values;
-          XvSettings.aurora = v[(XvSettings.aurora.index + dir + v.length) % v.length];
-        }),
       ]);
 
   static String _secText(double s) => s < 60 ? '${s.round()} с' : '${(s / 60).round()} мин';

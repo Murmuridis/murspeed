@@ -9,9 +9,8 @@ import '../designs.dart';
 import '../fuel_api.dart';
 import '../fuel_nav.dart';
 import '../weather.dart';
-import '../xv/forest_aurora.dart';
+import '../xv/compass_tape.dart';
 import '../xv/nordic.dart';
-import '../xv/xv_screen.dart' show XvSettings;
 import '../radar_family.dart';
 import 'car_painter.dart';
 import 'radar_overlay.dart';
@@ -66,9 +65,6 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   void initState() {
     super.initState();
     _loadNav();
-    XvSettings.load().then((_) {
-      if (mounted) setState(() {});
-    });
     _speed = widget.d.speed;
     _heading = widget.d.heading ?? 0;
     if (widget.animate) _ticker = createTicker(_tick)..start();
@@ -195,7 +191,6 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
   Widget _portrait(BoxConstraints b) {
     final w = b.maxWidth, h = b.maxHeight;
     final panelH = (h * 0.2).clamp(118.0, 170.0);
-    final cs = w * 0.21;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
@@ -210,7 +205,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             builder: (context, _, __) => Stack(children: [
               Positioned(left: 0, right: 0, bottom: 0, height: sceneH, child: _roadStack(mw, sceneH)),
               Positioned(left: 0, right: 0, top: 8, child: Center(child: _noteView(mh, mw - 16))),
-              Positioned(right: 6, top: 4, width: cs, height: cs, child: ForestAurora(heading: widget.d.heading == null ? null : _heading, style: XvSettings.aurora)),
+              Positioned(left: mw * 0.16, right: mw * 0.16, top: mh * 0.225, height: mw * 0.115, child: CompassTape(heading: widget.d.heading == null ? null : _heading)),
             ]),
           );
         }),
@@ -451,10 +446,9 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
 
   Widget _scene() => LayoutBuilder(builder: (context, b) {
         final w = b.maxWidth, h = b.maxHeight;
-        final cs = h * 0.36;
         return Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(child: _roadStack(w, h)),
-          Positioned(left: w * 0.886 - cs / 2, top: h * 0.04, width: cs, height: cs, child: ForestAurora(heading: widget.d.heading == null ? null : _heading, style: XvSettings.aurora)),
+          Positioned(left: w * 0.69, top: h * 0.07, width: w * 0.28, height: h * 0.14, child: CompassTape(heading: widget.d.heading == null ? null : _heading)),
         ]);
       });
 }

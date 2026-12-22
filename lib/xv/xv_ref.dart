@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../designs.dart';
 import '../radar_family.dart';
-import 'forest_aurora.dart';
+import 'compass_tape.dart';
 import 'nordic.dart';
 
 /// Christmas Vision, этап 1: экран по эталону 1672×941.
@@ -22,7 +22,6 @@ class XvRef extends StatelessWidget {
     required this.status,
     required this.speed,
     required this.course,
-    required this.aurora,
     required this.clockMode,
     required this.onTimeTap,
     required this.menu,
@@ -41,7 +40,6 @@ class XvRef extends StatelessWidget {
   final RadarStatus status;
   final double speed;
   final double? course; // null — курс неизвестен
-  final AuroraStyle aurora;
   final bool clockMode;
   final VoidCallback onTimeTap;
   final int menu;
@@ -223,13 +221,10 @@ class XvRef extends StatelessWidget {
       if (cardW != null) marks.add(cardW);
 
       // ---------- стороны света ----------
-      final hdg = course;
       final compass = Positioned(
-        left: rx(1514) - 106 * k, top: y(112), width: 212 * k, height: 212 * k,
-        child: ForestAurora(heading: hdg, style: aurora),
+        left: rx(1440) - 210 * k, top: y(150), width: 420 * k, height: 96 * k,
+        child: CompassTape(heading: course),
       );
-      final deg = Positioned(left: rx(1514) - 100 * k, top: y(357) - 30 * k, width: 200 * k, height: 60 * k,
-          child: Center(child: Text(hdg == null ? '—' : '${hdg.round() % 360}°', style: ts(47))));
 
       // ---------- нижняя панель ----------
       final prot = status.protection;
@@ -287,7 +282,6 @@ class XvRef extends StatelessWidget {
         ...speedW,
         ...marks,
         compass,
-        deg,
         bottom,
         ...top,
         if (menuDetails != null) Positioned(left: lx(40), top: y(210), width: math.max(260.0, 420 * k), child: Material(color: const Color(0xEE0A1A33), borderRadius: BorderRadius.circular(16), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: menuDetails!))),

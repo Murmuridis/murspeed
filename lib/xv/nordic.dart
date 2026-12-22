@@ -7,7 +7,7 @@ import '../battery_chip.dart';
 import '../designs.dart';
 import '../radar_family.dart';
 import 'camera_alerts.dart';
-import 'forest_aurora.dart';
+import 'compass_tape.dart';
 
 /// Christmas Vision · Nordic Monochrome: строгий HUD поверх рождественских сцен.
 /// Зоны заданы в долях экрана (ТЗ, раздел 4). Компоненты независимы от фона.
@@ -36,7 +36,6 @@ class NordicDashboard extends StatelessWidget {
     required this.status,
     required this.speed,
     required this.heading,
-    required this.aurora,
     required this.camCount,
     this.demo = false,
     this.topBar,
@@ -54,7 +53,6 @@ class NordicDashboard extends StatelessWidget {
   final RadarStats stats;
   final RadarStatus status;
   final double speed, heading;
-  final AuroraStyle aurora;
   double? get course => demo || d.heading != null ? heading : null;
   final String camCount;
   final bool demo;
@@ -70,10 +68,9 @@ class NordicDashboard extends StatelessWidget {
         Positioned(left: 0, right: 0, bottom: 0, height: H * 0.22, child: const _Shade(top: false)),
         // под скоростью и компасом — едва заметное круглое затемнение, чтобы луна и огни не мешали
         Positioned(left: W * 0.5 - H * 0.36, top: H * 0.02, width: H * 0.72, height: H * 0.42, child: const _Spot()),
-        Positioned(left: W * 0.89 - H * 0.2, top: H * 0.09, width: H * 0.4, height: H * 0.4, child: const _Spot()),
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: math.max(H * 0.06, 44), child: topBar ?? NordicTopBar(status: status, camCount: camCount, demo: demo)),
         Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
-        Positioned(left: W * 0.825, top: H * 0.150, width: W * 0.13, height: H * 0.29, child: NordicCompass(heading: course, style: aurora)),
+        Positioned(left: W * 0.69, top: H * 0.17, width: W * 0.28, height: H * 0.105, child: CompassTape(heading: course)),
         Positioned.fill(
             child: CameraAlertOverlay(
           blips: demo
@@ -218,25 +215,6 @@ class NordicSpeed extends StatelessWidget {
         ),
         SizedBox(height: h * 0.04),
         Text(d.unit == 'mph' ? 'MPH' : 'КМ/Ч', style: NordicTheme.t(h * 0.11, color: NordicTheme.text2, ls: 2)),
-      ]);
-    });
-  }
-}
-
-/// Индикатор сторон света Forest Aurora и курс в градусах под ним.
-class NordicCompass extends StatelessWidget {
-  const NordicCompass({super.key, required this.heading, required this.style});
-  final double? heading;
-  final AuroraStyle style;
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, b) {
-      final dd = math.min(b.maxWidth, b.maxHeight * 0.80);
-      final h = heading;
-      return Column(children: [
-        SizedBox(width: dd, height: dd, child: ForestAurora(heading: h, style: style)),
-        SizedBox(height: b.maxHeight * 0.035),
-        Text(h == null ? '—' : '${h.round() % 360}°', style: NordicTheme.t(b.maxHeight * 0.115)),
       ]);
     });
   }
@@ -388,7 +366,6 @@ class NordicPortrait extends StatelessWidget {
     required this.status,
     required this.speed,
     required this.heading,
-    required this.aurora,
     this.demo = false,
     this.overlay,
     this.blink = false,
@@ -400,7 +377,6 @@ class NordicPortrait extends StatelessWidget {
   final RadarStats stats;
   final RadarStatus status;
   final double speed, heading;
-  final AuroraStyle aurora;
   double? get course => demo || d.heading != null ? heading : null;
   final bool demo;
   final Widget? overlay;
@@ -449,8 +425,7 @@ class NordicPortrait extends StatelessWidget {
               portrait: true,
             ),
           ),
-          Positioned(right: W * 0.04 - cd * 0.35, top: sceneTop + H * 0.015 - cd * 0.3, width: cd * 1.7, height: cd * 1.9, child: const _Spot()),
-          Positioned(right: W * 0.04, top: sceneTop + H * 0.015, width: cd, height: cd * 1.28, child: NordicCompass(heading: course, style: aurora)),
+          Positioned(left: W * 0.16, right: W * 0.16, top: sceneTop + H * 0.015, height: W * 0.115, child: CompassTape(heading: course)),
           Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
           if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
         ]);
