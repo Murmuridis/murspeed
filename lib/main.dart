@@ -402,6 +402,21 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       camPolice: has && h.kind == HazardKind.police,
       camMax: has && h.maxspeed != null ? (h.maxspeed! * k).round() : null,
       road: c.road,
+      town: c.town,
+      magnetic: c.headingSource == 'compass',
+      cams: [
+        for (final (hz, m) in c.camsAhead)
+          CamAhead(
+              m,
+              c.labelOf(hz),
+              s.franceMode
+                  ? Icons.warning_amber_rounded
+                  : switch (hz.kind) {
+                      HazardKind.police => Icons.local_police_outlined,
+                      HazardKind.redLight => Icons.traffic_outlined,
+                      _ => Icons.photo_camera_outlined,
+                    }),
+      ],
       section: c.sectionView(k),
       camFrac: has ? (1 - d / c.warnDist).clamp(0.0, 1.0) : 0,
     );

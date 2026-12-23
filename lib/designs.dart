@@ -6,6 +6,14 @@ import 'sections.dart';
 
 /// Новые виды главного экрана: «Стекло» и «Плитки».
 /// Три отдельных блока: скорость и лимит, компас, камеры. Ничего не накладывается.
+/// Камера впереди по ходу движения.
+class CamAhead {
+  const CamAhead(this.dist, this.label, this.icon);
+  final double dist; // метры
+  final String label;
+  final IconData icon;
+}
+
 class DesignData {
   const DesignData({
     required this.speed,
@@ -21,7 +29,13 @@ class DesignData {
     required this.camFrac,
     this.road,
     this.section,
+    this.town,
+    this.magnetic = false,
+    this.cams = const [],
   });
+  final String? town; // населённый пункт; null — неизвестен
+  final bool magnetic; // курс от магнитного компаса, а не от GPS
+  final List<CamAhead> cams; // ближайшие сначала, до 1500 м
   final double speed;
   final String unit;
   final int? limit;

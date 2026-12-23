@@ -7,8 +7,9 @@ import 'package:http/http.dart' as http;
 
 /// Погода в одной точке впереди по курсу.
 class WxPoint {
-  WxPoint({required this.km, required this.temp, required this.code, required this.precip, required this.snow, required this.wind, required this.gust, required this.visibility, required this.humidity});
+  WxPoint({required this.km, required this.temp, required this.code, required this.precip, required this.snow, required this.wind, required this.gust, required this.visibility, required this.humidity, this.windDir});
   final int km; // 0 — здесь, дальше 10/30/60 км по курсу
+  final double? windDir; // откуда дует, градусы
   final double temp, precip, snow, wind, gust, humidity;
   final int code; // WMO weather code
   final double? visibility; // м
@@ -107,7 +108,7 @@ class WeatherAhead {
         lo.add(o.toStringAsFixed(4));
       }
       final u = Uri.parse('https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}'
-          '&current=temperature_2m,relative_humidity_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,visibility'
+          '&current=temperature_2m,relative_humidity_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility'
           '&timezone=auto');
       final r = await http.get(u).timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) return false;
@@ -126,6 +127,7 @@ class WeatherAhead {
           code: ((c['weather_code'] as num?) ?? 0).toInt(),
           wind: n('wind_speed_10m'),
           gust: n('wind_gusts_10m'),
+          windDir: (c['wind_direction_10m'] as num?)?.toDouble(),
           visibility: (c['visibility'] as num?)?.toDouble(),
         ));
       }

@@ -10,6 +10,7 @@ import 'compass.dart';
 import 'fuel_api.dart';
 import 'weather.dart';
 import 'models.dart';
+import 'place.dart';
 import 'sections.dart';
 import 'settings.dart';
 import 'sources.dart';
@@ -59,6 +60,9 @@ class DriveController extends ChangeNotifier {
   List<Blip> blips = [];
 
   // заправки: те же станции, что во вкладке «Бензин» (сервер MurFuel), обновляются по ходу
+  final PlaceSource place = PlaceSource(); // город
+  String? get town => pos == null ? null : place.townAt(pos!.latitude, pos!.longitude);
+  List<(Hazard, double)> camsAhead = []; // камеры впереди до 1500 м, ближайшие сначала
   final WeatherAhead wx = WeatherAhead(); // погода по курсу
   List<FuelBlip> fuelBlips = [];
   Station? fuel; // ближайшая заправка впереди
@@ -251,7 +255,13 @@ class DriveController extends ChangeNotifier {
     }
     _evaluate(p);
     _updateBlips(p);
+    _updateAhead(p);
     _fuelTick(p);
+    if (p.accuracy <= 100) {
+      place.tick(p.latitude, p.longitude).then((ch) {
+        if (ch) notifyListeners();
+      });
+    }
     wx.tick(p.latitude, p.longitude, heading).then((ch) {
       if (ch) notifyListeners();
     });
@@ -268,6 +278,37 @@ class DriveController extends ChangeNotifier {
 
   /// Точки базы и въезды на участки контроля средней скорости.
   Iterable<Hazard> get _hazards => _sectionsOn ? sections.starts(DateTime.now()).followedBy(store.all) : store.all;
+
+  /// Впереди по ходу движения и смотрит в нашу сторону.
+  bool _onWay(Hazard h, Position p) {
+    if (angleDiff(bearingDeg(p.latitude, p.longitude, h.lat, h.lon), heading!) > 50) return false;
+    return h.direction == null || angleDiff(heading!, h.direction!) <= 100;
+  }
+
+  /// Камеры впереди до 1500 м без повторов: одна и та же камера бывает в двух источниках.
+  void _updateAhead(Position p) {
+    final l = <(Hazard, double)>[];
+    if (heading != null) {
+      for (final h in _hazards) {
+        if (!settings.kindOn(h.kind) || !_near(h, p, 1500)) continue;
+        final d = distanceM(p.latitude, p.longitude, h.lat, h.lon);
+        if (d > 1500 || !_onWay(h, p)) continue;
+        if (_sectionsOn && (tracker.continues(h) || sections.covers(h, heading))) continue;
+        l.add((h, d));
+      }
+    }
+    camsAhead = dedupe(l);
+  }
+
+  static List<(Hazard, double)> dedupe(List<(Hazard, double)> l) {
+    l.sort((a, b) => a.$2.compareTo(b.$2));
+    final out = <(Hazard, double)>[];
+    for (final x in l) {
+      if (!out.any((o) => distanceM(o.$1.lat, o.$1.lon, x.$1.lat, x.$1.lon) < 60)) out.add(x);
+      if (out.length == 3) break;
+    }
+    return out;
+  }
 
   void _evaluate(Position p) {
     final v = p.speed.isNaN ? 0.0 : math.max(0.0, p.speed);
@@ -290,13 +331,7 @@ class DriveController extends ChangeNotifier {
       if (d > warnDist) continue;
       if (!moving) continue; // стоим — не предупреждаем
       if (_sectionsOn && (tracker.continues(h) || sections.covers(h, heading))) continue; // уже учтено участком
-      if (settings.directionOnly && canJudge) {
-        final brg = bearingDeg(p.latitude, p.longitude, h.lat, h.lon);
-        if (angleDiff(brg, heading!) > 50) continue; // не по ходу движения
-        if (h.direction != null && angleDiff(heading!, h.direction!) > 100) {
-          continue; // камера смотрит в другую сторону
-        }
-      }
+      if (settings.directionOnly && canJudge && !_onWay(h, p)) continue;
       if (d < bestD) {
         bestD = d;
         best = h;

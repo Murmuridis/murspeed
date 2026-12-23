@@ -21,6 +21,7 @@ const kLayoutNames = {
   10: 'Wireframe Vision',
   11: 'Christmas Vision',
   12: 'Christmas · Nordic',
+  13: 'Christmas · Pure Minimal',
 };
 
 /// Цвет полосы горизонта: зелёный — норма, жёлтый — камера рядом,

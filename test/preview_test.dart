@@ -13,7 +13,12 @@ import 'package:murspeed/xv/xv_screen.dart';
 import 'package:murspeed/cam_fullscreen.dart';
 import 'package:murspeed/designs.dart';
 import 'package:murspeed/models.dart';
+import 'package:murspeed/drive.dart';
+import 'package:murspeed/place.dart';
+import 'package:murspeed/pm/pm_widgets.dart';
+import 'package:murspeed/pm/pure_minimal.dart';
 import 'package:murspeed/radar_family.dart';
+import 'package:murspeed/weather.dart';
 import 'package:murspeed/sections.dart';
 import 'package:murspeed/sources.dart';
 
@@ -281,6 +286,57 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
       expect(st.covers(hz(HazardKind.average, 51.036, 5.0002), 180), false);
       expect(st.covers(hz(HazardKind.camera, 51.036, 5.0002), 0), false);
       expect(st.starts(t0).single.direction, closeTo(0, 0.1));
+    }
+    {
+      expect(PlaceSource.parse({'address': {'village': 'Vlijmen', 'municipality': 'Heusden'}}), 'Vlijmen');
+      expect(PlaceSource.parse({'error': 'x'}), null);
+      final pl = PlaceSource()..set('Vlijmen', 51.7, 5.2);
+      expect(pl.townAt(51.71, 5.2), 'Vlijmen');
+      expect(pl.townAt(51.8, 5.2), null);
+      expect(PmCompass.name(257), 'Запад');
+      expect(PmCompass.deg(359.7), 0);
+      expect(PmCompass.name(338), 'Север');
+      Hazard hz(String id, double la) => Hazard(id: id, lat: la, lon: 5, kind: HazardKind.camera, label: '', source: 't');
+      final dd = DriveController.dedupe([(hz('b', 51.008), 900.0), (hz('a', 51.004), 440.0), (hz('a2', 51.0043), 475.0)]);
+      expect(dd.map((e) => e.$1.id).join(), 'ab');
+      final t = DateTime(2026, 1, 1, 12);
+      expect(PmWeather.age(t, t.add(const Duration(minutes: 12))), null);
+      expect(PmWeather.age(t, t.add(const Duration(minutes: 45))), '45 мин назад');
+
+      WeatherAhead wx(int code, double temp, {int old = 0}) => WeatherAhead()
+        ..at = DateTime.now().subtract(Duration(minutes: old))
+        ..points = [WxPoint(km: 0, temp: temp, code: code, precip: 0, snow: 0, wind: 11, gust: 20, visibility: null, humidity: 80, windDir: 5)];
+      const cams0 = [
+        CamAhead(420, 'Контроль скорости', Icons.photo_camera_outlined),
+        CamAhead(950, 'Контроль скорости', Icons.photo_camera_outlined),
+        CamAhead(1400, 'Контроль скорости', Icons.photo_camera_outlined),
+      ];
+      Widget pm({double speed = 94, double? hd = 257, int? limit = 100, bool over = false, String? town = "'s-Hertogenbosch", String? road = 'A2', List<CamAhead> cams = cams0, WeatherAhead? w, bool lost = false, String gps = 'GPS: OK', int prot = 0, bool mag = false, SectionView? sec}) => PureMinimal(
+            animate: false,
+            d: DesignData(speed: speed, unit: 'км/ч', limit: limit, over: over, heading: hd, camLabel: null, camDist: null, camColor: Colors.red, camPolice: false, camMax: null, camFrac: 0, town: town, road: road, cams: cams, magnetic: mag, section: sec),
+            stats: const RadarStats(avg: '76 км/ч', path: '56.8 км', dangers: '1', time: '18:42'),
+            status: RadarStatus(gpsOk: gps.contains('OK'), gpsText: gps, camText: '', camError: false, update: false, battery: const SizedBox(), weather: w, gpsLost: lost, protection: prot, onSettings: () {}),
+          );
+      const long = 'Burgemeester van der Heijdenstraat';
+      final sec = SectionView(avg: 104, limit: 100, leftKm: 2.3, frac: 0.71, advice: 90);
+      final views = {
+        'a': pm(w: wx(71, -2)),
+        'b': pm(speed: 128, over: true, w: wx(2, 14, old: 45), town: 'Sint-Pieters-Leeuw', road: long, cams: cams0.sublist(1), sec: sec),
+        'c': pm(speed: 0, hd: null, limit: null, town: null, road: null, cams: const [], w: null, lost: true, prot: 2),
+        'd': pm(speed: 48, limit: 50, hd: 45, mag: true, cams: const [], w: wx(61, 7), gps: 'GPS: слабый (±60 м)', prot: 1),
+      };
+      for (final e in views.entries) {
+        tester.view.physicalSize = const Size(2340, 1080);
+        await shot('pm_${e.key}_land', e.value);
+        tester.view.physicalSize = const Size(1080, 2340);
+        await shot('pm_${e.key}_port', e.value);
+      }
+      // эталонные размеры из ТЗ
+      tester.view.physicalSize = const Size(1920, 1080);
+      await shot('pm_ref_land', views['a']!);
+      tester.view.physicalSize = const Size(1080, 1920);
+      await shot('pm_ref_port', views['a']!);
+      tester.view.physicalSize = const Size(2340, 1080);
     }
     const sOver = SectionView(avg: 104, limit: 100, leftKm: 2.3, frac: 0.71, advice: 90);
     const sOk = SectionView(avg: 97, limit: 100, leftKm: 5.1, frac: 0.36);

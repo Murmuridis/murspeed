@@ -564,7 +564,7 @@ class SourcesPage extends StatelessWidget {
                 'источников объединяются, дубли в радиусе около 40 м '
                 'считаются одной камерой. «Страна из OSM» полезна перед '
                 'поездкой: данные сохраняются на телефоне и работают без '
-                'интернета.\n\nДанные: © участники OpenStreetMap (ODbL); '
+                'интернета.\n\nДанные: © участники OpenStreetMap (ODbL), город — Nominatim; погода — Open-Meteo.com (CC BY 4.0); '
                 'Open-GATSO-POI; MapAtlas / MapMetrics driver reports, '
                 'mapatlas.eu/camera-index (CC BY 4.0).',
                 style: TextStyle(fontSize: 12, color: Colors.white54),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'battery_chip.dart';
 import 'designs.dart';
+import 'pm/pure_minimal.dart';
 import 'weather.dart';
 import 'wifi_chip.dart';
 import 'wv/wireframe_screen.dart';
@@ -75,6 +76,7 @@ class RadarScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (variant == 3) return _minimal();
+    if (variant == 7) return PureMinimal(d: d, stats: stats, status: status, animate: animate);
     if (variant == 6) {
       return ChristmasVision(
           d: d, blips: blips, range: range, stats: stats, status: status, alarm: alarm, animate: animate, nordic: true);

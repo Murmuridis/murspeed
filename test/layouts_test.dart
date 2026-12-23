@@ -93,6 +93,7 @@ void main() {
       ..headingSource = 'gps'
       ..gpsStatus = 'GPS: ок'
       ..blips = [Blip(h1, 1000, -38), Blip(h2, 420, 34)]
+      ..camsAhead = [(h2, 620.0), (h1, 1000.0)]
       ..target = h2
       ..targetDist = 620
       ..tripKm = 12.4
@@ -140,7 +141,7 @@ void main() {
 
     tester.view.devicePixelRatio = 2.8;
     addTearDown(tester.view.reset);
-    for (var l = 0; l < 13; l++) {
+    for (var l = 0; l < 14; l++) {
       settings.put('layout', l);
       final n = l.toString().padLeft(2, '0');
       tester.view.physicalSize = const Size(2340, 1080);
