@@ -111,15 +111,13 @@ class PmSpeed extends StatelessWidget {
             child: SizedBox(
               width: b.maxWidth,
               child: FittedBox(
-                child: SizedBox(
-                  // высота по самим цифрам, без пустых полей шрифта
-                  height: 152,
-                  child: OverflowBox(
-                    fit: OverflowBoxFit.deferToChild,
-                    maxHeight: double.infinity,
-                    child: Text(lost ? '—' : '${speed.round()}',
+                // высота по самим цифрам, без пустых полей шрифта
+                child: Align(
+                  alignment: const Alignment(0, -0.54),
+                  widthFactor: 1,
+                  heightFactor: 0.76,
+                  child: Text(lost ? '—' : '${speed.round()}',
                         style: Pm.t(200, c: lost ? Pm.text2 : (d.over ? Pm.alert : Pm.text), w: FontWeight.w500, ls: -5).copyWith(height: 1.0)),
-                  ),
                 ),
               ),
             ),
