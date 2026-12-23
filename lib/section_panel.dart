@@ -54,7 +54,7 @@ class SectionPanel extends StatelessWidget {
           height: h,
           child: Stack(children: [
             const Positioned.fill(child: ColoredBox(color: Color(0xFF26303D))),
-            FractionallySizedBox(widthFactor: v.frac, heightFactor: 1, child: ColoredBox(color: col)),
+            FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: v.frac, heightFactor: 1, child: ColoredBox(color: col)),
           ]),
         ),
       );
@@ -69,7 +69,7 @@ class SectionPanel extends StatelessWidget {
         );
     final sep = Container(width: 1, height: h * 0.48, margin: EdgeInsets.symmetric(horizontal: h * 0.2), color: const Color(0xFF3A4656));
     final a = advice;
-    return Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: Row(children: [
           if (speed != null) ...[cell(4, 'Скорость', '${speed!.round()} $unit', Colors.white), sep],
