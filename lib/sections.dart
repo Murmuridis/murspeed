@@ -113,6 +113,12 @@ class SpeedSection {
     }
     if (a == null) return null;
     double d((double, double) p, (double, double) q) => distanceM(p.$1, p.$2, q.$1, q.$2);
+    if (b == null) {
+      // выезд не отмечен: берём самую дальнюю рамку с камерой
+      for (final q in dev) {
+        if (d(a, q) > 300 && (b == null || d(a, q) > d(a, b))) b = q;
+      }
+    }
     final first = ways.isEmpty ? null : ways.first;
     // склеиваем куски дороги по совпадающим концам
     while (ways.length > 1) {
@@ -210,6 +216,12 @@ class SectionTracker {
   int _off = 0;
   double? _lat, _lon;
   DateTime? _at;
+  /// Въезд сразу за концом текущего участка (на A2 они идут подряд): отдельно не предупреждаем.
+  bool continues(Hazard h) {
+    final c = cur;
+    return c != null && h.id.startsWith('section:') && distanceM(c.line.last.$1, c.line.last.$2, h.lat, h.lon) < 150;
+  }
+
   (SpeedSection, double, DateTime)? _done; // участок, средняя, когда
 
   void reset() {

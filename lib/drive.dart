@@ -289,7 +289,7 @@ class DriveController extends ChangeNotifier {
       }
       if (d > warnDist) continue;
       if (!moving) continue; // стоим — не предупреждаем
-      if (_sectionsOn && sections.covers(h, heading)) continue; // уже учтено участком
+      if (_sectionsOn && (tracker.continues(h) || sections.covers(h, heading))) continue; // уже учтено участком
       if (settings.directionOnly && canJudge) {
         final brg = bearingDeg(p.latitude, p.longitude, h.lat, h.lon);
         if (angleDiff(brg, heading!) > 50) continue; // не по ходу движения

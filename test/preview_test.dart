@@ -255,7 +255,7 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
       expect(drive((_) => 100, 3000, lon: 5.001).$1.cur, null);
       expect(drive((_) => 100, 3000, startAt: 1000).$1.cur, null);
       // тоннель: 6 км без GPS
-      (tr, t) = drive((_) => 98, 8030, gapFrom: 1000, gapTo: 7000);
+      (tr, t) = drive((_) => 98, 8060, gapFrom: 1000, gapTo: 7000);
       expect(tr.view(t)!.done, true);
       expect(tr.view(t)!.avg, 98);
       // съехали
@@ -266,6 +266,14 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
       }
       expect(tr.cur, null);
       expect(tr.view(t.add(const Duration(seconds: 12))), null);
+      // следующий участок начинается там, где кончился этот
+      (tr, t) = drive((_) => 100, 3000);
+      expect(tr.continues(Hazard(id: 'section:2', lat: 51.0725, lon: 5, kind: HazardKind.average, label: '', source: 't')), true);
+      expect(tr.continues(Hazard(id: 'cam', lat: 51.0725, lon: 5, kind: HazardKind.camera, label: '', source: 't')), false);
+      // выезд не отмечен, но есть дальняя рамка
+      final noTo = rel(ways: false, to: false);
+      (noTo['members'] as List).add({'type': 'node', 'role': 'device', 'lat': 51.05, 'lon': 5.0});
+      expect(SpeedSection.fromRelation(noTo)!.length, closeTo(5560, 10));
       // метка «середина участка» и камера с рамки уже учтены, чужая камера — нет
       final st = SectionStore(await SharedPreferences.getInstance())..all = [sec];
       Hazard hz(HazardKind k, double la, double lo) => Hazard(id: 'x', lat: la, lon: lo, kind: k, label: '', source: 't');
