@@ -1,0 +1,17 @@
+name: Sections data
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: ['lib/sections.dart', 'test/sections_live_test.dart', '.github/workflows/sections.yml']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/sections_live_test.dart

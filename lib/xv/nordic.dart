@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../battery_chip.dart';
 import '../designs.dart';
+import '../section_panel.dart';
 import '../radar_family.dart';
 import 'camera_alerts.dart';
 import 'compass_tape.dart';
@@ -81,7 +82,7 @@ class NordicDashboard extends StatelessWidget {
           lost: !demo && status.gpsLost,
           instant: demo,
         )),
-        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: NordicBottomBar(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
+        Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.84, height: H * 0.13, child: _onSection(d, status, demo) ? SectionPanel(v: d.section!, unit: d.unit) : NordicBottomBar(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
         if (overlay != null) Positioned(left: W * 0.03, top: H * 0.12, width: math.max(260.0, W * 0.25), child: overlay!),
       ]);
     });
@@ -310,6 +311,12 @@ class _Pin extends StatelessWidget {
 }
 
 /// Нижняя панель: средняя скорость, путь, текущее время, защита.
+/// Панель участка вместо обычной; тревога камеры важнее.
+bool _onSection(DesignData d, RadarStatus status, bool demo) {
+  final lost = !demo && status.gpsLost;
+  return d.section != null && !lost && !NordicCamAlert.active(d, lost);
+}
+
 class NordicBottomBar extends StatelessWidget {
   const NordicBottomBar({super.key, required this.stats, required this.protection, this.d, this.alert = false, this.blink = false});
   final RadarStats stats;
@@ -439,7 +446,7 @@ class NordicPortrait extends StatelessWidget {
           ),
           Positioned(left: W * 0.16, right: W * 0.16, top: sceneTop + H * 0.015, height: W * 0.115, child: CompassTape(heading: course)),
           Positioned(left: W * 0.1, right: W * 0.1, top: sceneTop + H * 0.015 + W * 0.125, height: W * 0.055, child: RoadBadge(road: d.road)),
-          Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
+          Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _onSection(d, status, demo) ? SectionPanel(v: d.section!, unit: d.unit, tall: true) : _PortraitStats(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
           if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
         ]);
       }),

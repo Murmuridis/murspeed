@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../designs.dart';
+import '../section_panel.dart';
 import '../radar_family.dart';
 import '../wv/radar_overlay.dart';
 import 'xv_hud.dart';
@@ -151,7 +152,9 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
     super.dispose();
   }
 
-  Widget _panel({required bool grid}) => Container(
+  Widget _panel({required bool grid}) => widget.d.section != null && !_lost
+      ? SectionPanel(v: widget.d.section!, unit: widget.d.unit, tall: grid)
+      : Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [

@@ -8,11 +8,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murspeed/xv/compass_tape.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:murspeed/xv/xv_screen.dart';
 import 'package:murspeed/cam_fullscreen.dart';
 import 'package:murspeed/designs.dart';
 import 'package:murspeed/models.dart';
 import 'package:murspeed/radar_family.dart';
+import 'package:murspeed/sections.dart';
 import 'package:murspeed/sources.dart';
 
 Future<void> _font(String family, List<String> files) async {
@@ -26,6 +28,7 @@ Future<void> _font(String family, List<String> files) async {
 
 void main() {
   testWidgets('radar previews', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final root = Platform.environment['FLUTTER_ROOT'] ?? '';
     final dir = '$root/bin/cache/artifacts/material_fonts';
     await _font('Roboto', [
@@ -49,8 +52,9 @@ void main() {
     addTearDown(tester.view.reset);
     Directory('preview').createSync(recursive: true);
 
-    DesignData data({bool cam = false, double speed = 0, int? limit, String? road}) => DesignData(
+    DesignData data({bool cam = false, double speed = 0, int? limit, String? road, SectionView? sec}) => DesignData(
           road: road,
+          section: sec,
           speed: speed,
           unit: 'км/ч',
           limit: limit,
@@ -180,6 +184,112 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
       src.setRoad('N65');
       expect(src.road, 'N65');
     }
+    {
+      // участок на север, 8 км: 5,7 км со средней 104, затем совет
+      Map rel({bool ways = true, bool to = true, bool rev = false}) => {
+            'id': 1,
+            'tags': {'name': 'T', 'maxspeed': '100', 'maxspeed:conditional': '130 @ (19:00-06:00)'},
+            'members': [
+              {'type': 'node', 'role': 'from', 'lat': 51.0, 'lon': 5.0},
+              if (to) {'type': 'node', 'role': 'to', 'lat': 51.072, 'lon': 5.0},
+              if (ways)
+                for (final w in [
+                  [51.04, 51.08],
+                  [50.99, 51.02],
+                  if (rev) [51.04, 51.02] else [51.02, 51.04],
+                ])
+                  {
+                    'type': 'way',
+                    'role': 'section',
+                    'geometry': [for (final la in w) {'lat': la, 'lon': 5.0}],
+                  },
+            ],
+          };
+      for (final s in [SpeedSection.fromRelation(rel())!, SpeedSection.fromRelation(rel(rev: true))!, SpeedSection.fromJson(SpeedSection.fromRelation(rel())!.toJson())]) {
+        expect(s.exact, true);
+        expect(s.length, closeTo(8006, 10));
+        expect(s.startBearing, closeTo(0, 0.1));
+      }
+      expect(SpeedSection.fromRelation(rel(ways: false))!.exact, false);
+      expect(SpeedSection.fromRelation(rel(ways: false, to: false)), null);
+      final sec = SpeedSection.fromRelation(rel())!;
+      expect(sec.limitAt(DateTime(2026, 1, 1, 12)), 100);
+      expect(sec.limitAt(DateTime(2026, 1, 1, 23)), 130);
+      expect(sec.limitAt(DateTime(2026, 1, 1, 5, 59)), 130);
+
+      const mPerDeg = 111195.0;
+      final t0 = DateTime(2026, 1, 1, 12);
+      // едем со скоростью v(пройдено); возвращаем трекер в момент stop метров
+      (SectionTracker, DateTime) drive(double Function(double) v, double stop, {double lon = 5.0, double startAt = -300, double head = 0, double? gapFrom, double? gapTo}) {
+        final tr = SectionTracker();
+        var x = startAt;
+        var t = t0;
+        while (x < stop) {
+          if (gapFrom == null || x < gapFrom || x > gapTo!) {
+            tr.update(51.0 + x / mPerDeg, lon, head, v(x), t, [sec]);
+          }
+          x += v(x) / 3.6;
+          t = t.add(const Duration(seconds: 1));
+        }
+        return (tr, t.subtract(const Duration(seconds: 1)));
+      }
+
+      var (tr, t) = drive((_) => 104, 5700);
+      var vw = tr.view(t)!;
+      expect(vw.avg, 104);
+      expect(vw.over, true);
+      expect(vw.advice, 90);
+      expect(vw.leftKm, closeTo(2.3, 0.05));
+      // послушались совета — уложились
+      (tr, t) = drive((x) => x < 5700 ? 104 : 90, 8030);
+      vw = tr.view(t)!;
+      expect(vw.done, true);
+      expect(vw.over, false);
+      expect(tr.view(t.add(const Duration(seconds: 6))), null);
+      // уже не уложиться
+      (tr, t) = drive((_) => 125, 7600);
+      expect(tr.view(t)!.advice, null);
+      expect(tr.view(t)!.over, true);
+      // встречная сторона, соседняя дорога, въезд с середины — не считаем
+      expect(drive((_) => 100, 3000, head: 180).$1.cur, null);
+      expect(drive((_) => 100, 3000, lon: 5.001).$1.cur, null);
+      expect(drive((_) => 100, 3000, startAt: 1000).$1.cur, null);
+      // тоннель: 6 км без GPS
+      (tr, t) = drive((_) => 98, 8030, gapFrom: 1000, gapTo: 7000);
+      expect(tr.view(t)!.done, true);
+      expect(tr.view(t)!.avg, 98);
+      // съехали
+      (tr, t) = drive((_) => 100, 3000);
+      expect(tr.cur, isNotNull);
+      for (var i = 1; i < 12; i++) {
+        tr.update(51.0 + 3000 / mPerDeg, 5.0 + i * 0.0004, 90, 100, t.add(Duration(seconds: i)), [sec]);
+      }
+      expect(tr.cur, null);
+      expect(tr.view(t.add(const Duration(seconds: 12))), null);
+      // метка «середина участка» и камера с рамки уже учтены, чужая камера — нет
+      final st = SectionStore(await SharedPreferences.getInstance())..all = [sec];
+      Hazard hz(HazardKind k, double la, double lo) => Hazard(id: 'x', lat: la, lon: lo, kind: k, label: '', source: 't');
+      expect(st.covers(hz(HazardKind.average, 51.036, 5.0002), 0), true);
+      expect(st.covers(hz(HazardKind.average, 51.036, 5.0002), 180), false);
+      expect(st.covers(hz(HazardKind.camera, 51.036, 5.0002), 0), false);
+      expect(st.starts(t0).single.direction, closeTo(0, 0.1));
+    }
+    const sOver = SectionView(avg: 104, limit: 100, leftKm: 2.3, frac: 0.71, advice: 90);
+    const sOk = SectionView(avg: 97, limit: 100, leftKm: 5.1, frac: 0.36);
+    const sEnd = SectionView(avg: 99, limit: 100, leftKm: 0, frac: 1, done: true);
+    const sNoLim = SectionView(avg: 97, limit: null, leftKm: 0.84, frac: 0.8);
+    const sHard = SectionView(avg: 118, limit: 100, leftKm: 0.4, frac: 0.95);
+    await shot('sec_n1', screen(6, data(speed: 97, limit: 100, road: 'A2', sec: sOk)));
+    await shot('sec_n2', screen(6, data(speed: 104, limit: 100, road: 'A2', sec: sOver)));
+    await shot('sec_n3', screen(6, data(speed: 97, limit: 100, road: 'A2', sec: sEnd)));
+    await shot('sec_n4', screen(6, data(speed: 97, road: 'A2', sec: sNoLim)));
+    await shot('sec_x', screen(5, data(speed: 104, limit: 100, road: 'A2', sec: sHard)));
+    await shot('sec_w', screen(4, data(speed: 104, limit: 100, road: 'A2', sec: sOver)));
+    tester.view.physicalSize = const Size(1080, 2340);
+    await shot('sec_np', screen(6, data(speed: 104, limit: 100, road: 'A2', sec: sOver)));
+    await shot('sec_xp', screen(5, data(speed: 97, limit: 100, road: 'A2', sec: sOk)));
+    await shot('sec_wp', screen(4, data(speed: 104, limit: 100, road: 'A2', sec: sOver)));
+    tester.view.physicalSize = const Size(2340, 1080);
     await shot('road_n_land', screen(6, data(speed: 90, limit: 80, road: 'N65')));
     await shot('road_x_land', screen(5, data(speed: 118, limit: 100, road: 'A2')));
     await shot('road_w_land', screen(4, data(speed: 48, limit: 50, road: 'Vlijmenseweg')));

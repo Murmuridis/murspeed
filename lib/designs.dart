@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'sections.dart';
+
 /// Новые виды главного экрана: «Стекло» и «Плитки».
 /// Три отдельных блока: скорость и лимит, компас, камеры. Ничего не накладывается.
 class DesignData {
@@ -18,6 +20,7 @@ class DesignData {
     required this.camMax,
     required this.camFrac,
     this.road,
+    this.section,
   });
   final double speed;
   final String unit;
@@ -30,6 +33,7 @@ class DesignData {
   final bool camPolice;
   final int? camMax;
   final double camFrac;
+  final SectionView? section; // едем по участку контроля средней скорости
   final String? road; // «A2» или название улицы
 }
 

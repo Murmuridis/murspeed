@@ -10,6 +10,7 @@ import 'compass.dart';
 import 'fuel_api.dart';
 import 'weather.dart';
 import 'models.dart';
+import 'sections.dart';
 import 'settings.dart';
 import 'sources.dart';
 
@@ -89,6 +90,12 @@ class DriveController extends ChangeNotifier {
   DateTime _lastHaz = DateTime.fromMillisecondsSinceEpoch(0);
 
   double get radarRange => settings.radarRange.toDouble();
+  // участки контроля средней скорости
+  late final SectionStore sections = SectionStore(settings.prefs);
+  final SectionTracker tracker = SectionTracker();
+  bool get _sectionsOn => settings.kindOn(HazardKind.average) && !settings.franceMode;
+  SectionView? sectionView(double k) => _sectionsOn ? tracker.view(DateTime.now(), k: k) : null;
+
   int? get limit => limits.limit;
   String? get road => limits.road;
 
@@ -236,6 +243,12 @@ class DriveController extends ChangeNotifier {
       if (changed) notifyListeners();
     });
 
+    if (_sectionsOn) {
+      sections.tick(p.latitude, p.longitude);
+      tracker.update(p.latitude, p.longitude, _gpsHeading ?? heading, speedKmh, DateTime.now(), sections.all);
+    } else {
+      tracker.reset();
+    }
     _evaluate(p);
     _updateBlips(p);
     _fuelTick(p);
@@ -253,6 +266,9 @@ class DriveController extends ChangeNotifier {
     return (h.lon - p.longitude).abs() <= dLat / cosLat;
   }
 
+  /// Точки базы и въезды на участки контроля средней скорости.
+  Iterable<Hazard> get _hazards => _sectionsOn ? sections.starts(DateTime.now()).followedBy(store.all) : store.all;
+
   void _evaluate(Position p) {
     final v = p.speed.isNaN ? 0.0 : math.max(0.0, p.speed);
     warnDist = math.min(
@@ -263,7 +279,7 @@ class DriveController extends ChangeNotifier {
     final moving = speedKmh >= 8;
     final canJudge = moving && heading != null;
 
-    for (final h in store.all) {
+    for (final h in _hazards) {
       if (!settings.kindOn(h.kind)) continue;
       if (!_near(h, p, warnDist * 1.6)) continue;
       final d = distanceM(p.latitude, p.longitude, h.lat, h.lon);
@@ -273,6 +289,7 @@ class DriveController extends ChangeNotifier {
       }
       if (d > warnDist) continue;
       if (!moving) continue; // стоим — не предупреждаем
+      if (_sectionsOn && sections.covers(h, heading)) continue; // уже учтено участком
       if (settings.directionOnly && canJudge) {
         final brg = bearingDeg(p.latitude, p.longitude, h.lat, h.lon);
         if (angleDiff(brg, heading!) > 50) continue; // не по ходу движения
@@ -305,11 +322,12 @@ class DriveController extends ChangeNotifier {
     final hd = heading ?? 0;
     final range = radarRange;
     final out = <Blip>[];
-    for (final h in store.all) {
+    for (final h in _hazards) {
       if (!settings.kindOn(h.kind)) continue;
       if (!_near(h, p, range)) continue;
       final dist = distanceM(p.latitude, p.longitude, h.lat, h.lon);
       if (dist > range) continue;
+      if (_sectionsOn && sections.covers(h, heading)) continue;
       out.add(Blip(h, dist, bearingDeg(p.latitude, p.longitude, h.lat, h.lon) - hd));
     }
     blips = out;

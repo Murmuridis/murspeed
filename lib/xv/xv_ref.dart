@@ -6,6 +6,7 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
 
 import '../designs.dart';
+import '../section_panel.dart';
 import '../radar_family.dart';
 import 'compass_tape.dart';
 import 'road_badge.dart';
@@ -254,6 +255,8 @@ class XvRef extends StatelessWidget {
         child: camAlert
             // ближе 500 м: панель мигает и показывает камеру и отсчёт
             ? Container(decoration: NordicCamAlert.deco(62 * k, alert: true, on: blink), child: NordicCamAlert.content(d, 132 * k))
+            : d.section != null && (demo || !status.gpsLost)
+            ? SectionPanel(v: d.section!, unit: d.unit)
             : _Glass(k: k, radius: 62, frost: true, child: Stack(children: [
           block(160, 88, const CustomPaint(painter: _GaugePainter()), 233, 'Средняя скорость', stats.avg),
           Positioned(left: px(490), top: 27 * k, width: 1.5 * k, height: 75 * k, child: Container(color: white.withValues(alpha: 0.35))),

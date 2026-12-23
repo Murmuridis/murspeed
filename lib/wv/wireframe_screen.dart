@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../designs.dart';
+import '../section_panel.dart';
 import '../fuel_api.dart';
 import '../fuel_nav.dart';
 import '../weather.dart';
@@ -145,6 +146,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
                 child: NordicCamAlert.content(widget.d, c.maxHeight, compact: grid, speed: _speed),
               ),
             )
+          : widget.d.section != null && !_lost
+          ? SectionPanel(v: widget.d.section!, unit: widget.d.unit, tall: grid, speed: _speed)
           : WvTripPanel(
         speed: _speed,
         alert: _alertColor,
