@@ -171,15 +171,17 @@ class _DemoBattery extends StatelessWidget {
 
 /// Горизонтальная батарея: белый контур, заливка по уровню.
 class NordicBatteryIcon extends StatelessWidget {
-  const NordicBatteryIcon({super.key, required this.level, this.charging = false});
+  const NordicBatteryIcon({super.key, required this.level, this.charging = false, this.okColor});
+  final Color? okColor;
   final int level;
   final bool charging;
   @override
-  Widget build(BuildContext context) => SizedBox(width: 40, height: 20, child: CustomPaint(painter: _BattP(level, charging)));
+  Widget build(BuildContext context) => SizedBox(width: 40, height: 20, child: CustomPaint(painter: _BattP(level, charging, okColor ?? NordicTheme.ok)));
 }
 
 class _BattP extends CustomPainter {
-  _BattP(this.l, this.ch);
+  _BattP(this.l, this.ch, this.ok);
+  final Color ok;
   final int l;
   final bool ch;
   @override
@@ -187,13 +189,13 @@ class _BattP extends CustomPainter {
     final body = Rect.fromLTWH(1, 1, s.width - 6, s.height - 2);
     c.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(4)), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.8..color = NordicTheme.text);
     c.drawRect(Rect.fromLTWH(s.width - 4, s.height * 0.32, 3, s.height * 0.36), Paint()..color = NordicTheme.text);
-    final col = l <= 15 ? NordicTheme.red : (l <= 30 && !ch ? NordicTheme.amber : NordicTheme.ok);
+    final col = l <= 15 ? NordicTheme.red : (l <= 30 && !ch ? NordicTheme.amber : ok);
     final inner = body.deflate(3);
     c.drawRect(Rect.fromLTWH(inner.left, inner.top, inner.width * (l / 100).clamp(0.04, 1.0), inner.height), Paint()..color = col);
   }
 
   @override
-  bool shouldRepaint(_BattP o) => o.l != l || o.ch != ch;
+  bool shouldRepaint(_BattP o) => o.l != l || o.ch != ch || o.ok != ok;
 }
 
 /// Крупная скорость и «КМ/Ч». При потере GPS — «—».

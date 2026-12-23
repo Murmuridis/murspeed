@@ -4,7 +4,8 @@ import 'sections.dart';
 
 /// Нижняя панель на участке контроля средней скорости.
 class SectionPanel extends StatelessWidget {
-  const SectionPanel({super.key, required this.v, required this.unit, this.tall = false, this.speed});
+  const SectionPanel({super.key, required this.v, required this.unit, this.tall = false, this.speed, this.flat = false});
+  final bool flat; // без фона и рамки
   final SectionView v;
   final String unit;
   final bool tall;
@@ -36,12 +37,12 @@ class SectionPanel extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, b) {
         final h = b.maxHeight;
         return Container(
-          decoration: BoxDecoration(
+          decoration: flat ? null : BoxDecoration(
             color: const Color(0xEB0A111B),
             borderRadius: BorderRadius.circular(tall ? h * 0.17 : h * 0.32),
             border: Border.all(color: col.withValues(alpha: 0.9), width: 2),
           ),
-          padding: EdgeInsets.symmetric(horizontal: tall ? b.maxWidth * 0.055 : h * 0.35, vertical: tall ? h * 0.08 : h * 0.08),
+          padding: EdgeInsets.symmetric(horizontal: flat ? 0 : tall ? b.maxWidth * 0.055 : h * 0.35, vertical: tall ? h * 0.08 : h * 0.08),
           child: tall ? _tall(h) : _wide(h),
         );
       });

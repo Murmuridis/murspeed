@@ -120,7 +120,7 @@ class PureMinimalLandscape extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 44 * u),
-                child: Row(children: [
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(flex: 23, child: PmWeather(wx: status.weather)),
                   const PmLine(vertical: true),
                   Expanded(flex: 48, child: Padding(padding: EdgeInsets.symmetric(horizontal: 30 * u, vertical: 14 * u), child: PmSpeed(speed: speed, d: d, lost: status.gpsLost))),
@@ -176,7 +176,7 @@ class PureMinimalPortrait extends StatelessWidget {
               flex: 56,
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 36 * u),
-                child: Row(children: [
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(child: PmWeather(wx: status.weather)),
                   const PmLine(vertical: true),
                   Expanded(child: PmCompass(heading: heading, magnetic: d.magnetic)),
@@ -185,7 +185,7 @@ class PureMinimalPortrait extends StatelessWidget {
             ),
             const PmLine(),
             // на участке средней скорости панель выше, чтобы цифры остались крупными
-            SizedBox(height: (_onSection(d, status) ? 330 : 190) * u, child: _bottom(d, stats, status, true, 22 * u)),
+            SizedBox(height: (_onSection(d, status) ? 300 : 190) * u, child: _bottom(d, stats, status, true, 22 * u)),
           ]),
         );
       });
@@ -196,6 +196,6 @@ bool _onSection(DesignData d, RadarStatus s) => d.section != null && !s.gpsLost;
 Widget _bottom(DesignData d, RadarStats stats, RadarStatus status, bool portrait, double pad) => Padding(
       padding: EdgeInsets.symmetric(vertical: pad),
       child: _onSection(d, status)
-          ? SectionPanel(v: d.section!, unit: d.unit, tall: portrait)
+          ? SectionPanel(v: d.section!, unit: d.unit, tall: portrait, flat: true)
           : PmStats(stats: stats, protection: status.protection, short: portrait),
     );

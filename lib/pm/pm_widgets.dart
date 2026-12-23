@@ -55,7 +55,7 @@ class PmBattery extends StatelessWidget {
   const PmBattery({super.key, required this.size});
   final double size;
   @override
-  Widget build(BuildContext context) => SizedBox(height: size * 1.2, child: const FittedBox(child: BatteryChip(nordic: true)));
+  Widget build(BuildContext context) => SizedBox(height: size * 1.2, child: const FittedBox(child: BatteryChip(nordic: true, okColor: Pm.text)));
 }
 
 class PmSettingsButton extends StatelessWidget {
@@ -86,13 +86,15 @@ class PmLocationRoad extends StatelessWidget {
     final road = d.road == null ? null : Text(d.road!, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pm.t(size, w: FontWeight.w700));
     final town = d.town == null ? null : Text(d.town!, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pm.t(size));
     if (road == null && town == null) return const SizedBox.shrink();
-    return Row(children: [
-      Icon(Icons.location_on_outlined, color: Pm.text2, size: size * 1.05),
-      SizedBox(width: size * 0.3),
-      if (town != null) Flexible(child: town),
-      if (spread) ...[const Spacer(), SizedBox(width: size * 0.5)] else if (town != null) SizedBox(width: size * 0.8),
-      if (road != null) Flexible(flex: spread ? 2 : 1, child: road),
-    ]);
+    return LayoutBuilder(
+      builder: (context, b) => Row(children: [
+        Icon(Icons.location_on_outlined, color: Pm.text2, size: size * 1.05),
+        SizedBox(width: size * 0.3),
+        if (town != null) spread ? Expanded(child: town) : Flexible(child: town),
+        if (town != null) SizedBox(width: size * 0.8) else if (spread) const Spacer(),
+        if (road != null) ConstrainedBox(constraints: BoxConstraints(maxWidth: b.maxWidth * 0.5), child: road),
+      ]),
+    );
   }
 }
 
@@ -105,7 +107,7 @@ class PmSpeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, b) {
         final h = b.maxHeight;
-        final sign = h * 0.21;
+        final sign = h * 0.19;
         return Column(children: [
           Expanded(
             child: SizedBox(
@@ -122,7 +124,7 @@ class PmSpeed extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(height: h * 0.04),
+          SizedBox(height: h * 0.065),
           SizedBox(
             height: sign,
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
