@@ -10,6 +10,7 @@ import '../fuel_api.dart';
 import '../fuel_nav.dart';
 import '../weather.dart';
 import '../xv/compass_tape.dart';
+import '../xv/road_badge.dart';
 import '../xv/nordic.dart';
 import '../radar_family.dart';
 import 'car_painter.dart';
@@ -205,7 +206,8 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
             builder: (context, _, __) => Stack(children: [
               Positioned(left: 0, right: 0, bottom: 0, height: sceneH, child: _roadStack(mw, sceneH)),
               Positioned(left: 0, right: 0, top: 8, child: Center(child: _noteView(mh, mw - 16))),
-              Positioned(left: mw * 0.16, right: mw * 0.16, top: mh * 0.225, height: mw * 0.115, child: CompassTape(heading: widget.d.heading == null ? null : _heading)),
+              Positioned(left: mw * 0.16, right: mw * 0.16, top: mh * 0.16, height: mw * 0.115, child: CompassTape(heading: widget.d.heading == null ? null : _heading)),
+              Positioned(left: mw * 0.1, right: mw * 0.1, top: mh * 0.16 + mw * 0.125, height: mw * 0.055, child: RoadBadge(road: widget.d.road)),
             ]),
           );
         }),
@@ -449,6 +451,7 @@ class _WvState extends State<WireframeVision> with SingleTickerProviderStateMixi
         return Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned.fill(child: _roadStack(w, h)),
           Positioned(left: w * 0.69, top: h * 0.07, width: w * 0.28, height: h * 0.14, child: CompassTape(heading: widget.d.heading == null ? null : _heading)),
+          Positioned(left: w * 0.69, top: h * 0.225, width: w * 0.28, height: h * 0.07, child: RoadBadge(road: widget.d.road)),
         ]);
       });
 }

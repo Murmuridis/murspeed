@@ -13,6 +13,7 @@ import 'package:murspeed/cam_fullscreen.dart';
 import 'package:murspeed/designs.dart';
 import 'package:murspeed/models.dart';
 import 'package:murspeed/radar_family.dart';
+import 'package:murspeed/sources.dart';
 
 Future<void> _font(String family, List<String> files) async {
   final l = FontLoader(family);
@@ -48,7 +49,8 @@ void main() {
     addTearDown(tester.view.reset);
     Directory('preview').createSync(recursive: true);
 
-    DesignData data({bool cam = false, double speed = 0, int? limit}) => DesignData(
+    DesignData data({bool cam = false, double speed = 0, int? limit, String? road}) => DesignData(
+          road: road,
           speed: speed,
           unit: 'км/ч',
           limit: limit,
@@ -160,6 +162,31 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
     expect(mid(257), 'W');
     // правее курса — по часовой стрелке
     expect(CompassTape.ticks(0, 80).firstWhere((t) => t.$2 == 'E' || t.$1 == 45.0).$2, 'NE');
+    {
+      String? rd(Map t) => SpeedLimitSource.roadFromTags(t);
+      expect(rd({'ref': 'E25;A2', 'name': 'Rijksweg'}), 'A2');
+      expect(rd({'ref': 'A 3'}), 'A3');
+      expect(rd({'name': 'Vlijmenseweg'}), 'Vlijmenseweg');
+      expect(rd({'highway': 'service'}), null);
+      final src = SpeedLimitSource();
+      src.setRoad('A2');
+      expect(src.road, null);
+      src.setRoad('A2');
+      expect(src.road, 'A2');
+      src.setRoad('N65'); // мост: один замер чужой дороги
+      src.setRoad('A2');
+      src.setRoad('N65');
+      expect(src.road, 'A2');
+      src.setRoad('N65');
+      expect(src.road, 'N65');
+    }
+    await shot('road_n_land', screen(6, data(speed: 90, limit: 80, road: 'N65')));
+    await shot('road_x_land', screen(5, data(speed: 118, limit: 100, road: 'A2')));
+    await shot('road_w_land', screen(4, data(speed: 48, limit: 50, road: 'Vlijmenseweg')));
+    tester.view.physicalSize = const Size(1080, 2340);
+    await shot('road_n_port', screen(6, data(speed: 118, limit: 100, road: 'A2')));
+    await shot('road_x_port', screen(5, data(speed: 48, limit: 50, road: 'Burgemeester van der Heijdenstraat')));
+    tester.view.physicalSize = const Size(2340, 1080);
     for (final hd in [0.0, 22.0]) {
       XvSettings.demoHeading = hd;
       await shot('tape_${hd.round()}', screen(6, data(speed: 90)));

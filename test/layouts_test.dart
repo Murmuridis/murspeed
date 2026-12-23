@@ -81,7 +81,9 @@ void main() {
     await settings.load();
     final store = CameraStore(settings.prefs);
     store.all = List.generate(32105, (i) => _h('c$i', HazardKind.camera, 'Камера скорости'));
-    final limits = SpeedLimitSource()..limit = 90;
+    final limits = SpeedLimitSource()
+      ..limit = 90
+      ..road = 'N65';
     final ctrl = _Ctrl(settings, store, limits, _Alerts());
     final h1 = _h('a', HazardKind.camera, 'Камера скорости');
     final h2 = _h('b', HazardKind.average, 'Средняя скорость');

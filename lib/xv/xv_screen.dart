@@ -9,6 +9,7 @@ import '../radar_family.dart';
 import '../wv/radar_overlay.dart';
 import 'xv_hud.dart';
 import 'compass_tape.dart';
+import 'road_badge.dart';
 import 'nordic.dart';
 import 'xv_live.dart';
 import 'xv_ref.dart';
@@ -294,6 +295,7 @@ class _XvState extends State<ChristmasVision> with SingleTickerProviderStateMixi
               Positioned(left: 0, right: 0, bottom: 0, height: sh, child: _scene(bb.maxWidth, sh)),
               Positioned(left: 0, right: 0, top: 0, height: bb.maxHeight * 0.62, child: _speedView()),
               Positioned(left: w * 0.16, right: w * 0.16, top: bb.maxHeight * 0.265, height: w * 0.11, child: CompassTape(heading: _course)),
+              Positioned(left: w * 0.2, right: w * 0.2, top: bb.maxHeight * 0.212, height: w * 0.055, child: RoadBadge(road: widget.d.road)),
               Positioned(left: 8, top: math.max(bb.maxHeight * 0.34, bb.maxHeight - sh - 250), child: _menuPanel()),
             ]),
           );

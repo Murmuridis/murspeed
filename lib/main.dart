@@ -401,6 +401,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       camColor: has ? kindColor(h.kind) : Colors.transparent,
       camPolice: has && h.kind == HazardKind.police,
       camMax: has && h.maxspeed != null ? (h.maxspeed! * k).round() : null,
+      road: c.road,
       camFrac: has ? (1 - d / c.warnDist).clamp(0.0, 1.0) : 0,
     );
   }

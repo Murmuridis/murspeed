@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../designs.dart';
 import '../radar_family.dart';
 import 'compass_tape.dart';
+import 'road_badge.dart';
 import 'nordic.dart';
 
 /// Christmas Vision, этап 1: экран по эталону 1672×941.
@@ -225,6 +226,7 @@ class XvRef extends StatelessWidget {
         left: rx(1440) - 210 * k, top: y(150), width: 420 * k, height: 96 * k,
         child: CompassTape(heading: course),
       );
+      final road = Positioned(left: rx(1440) - 210 * k, top: y(256), width: 420 * k, height: 46 * k, child: RoadBadge(road: d.road));
 
       // ---------- нижняя панель ----------
       final prot = status.protection;
@@ -282,6 +284,7 @@ class XvRef extends StatelessWidget {
         ...speedW,
         ...marks,
         compass,
+        road,
         bottom,
         ...top,
         if (menuDetails != null) Positioned(left: lx(40), top: y(210), width: math.max(260.0, 420 * k), child: Material(color: const Color(0xEE0A1A33), borderRadius: BorderRadius.circular(16), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: menuDetails!))),

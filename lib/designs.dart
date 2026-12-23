@@ -17,6 +17,7 @@ class DesignData {
     required this.camPolice,
     required this.camMax,
     required this.camFrac,
+    this.road,
   });
   final double speed;
   final String unit;
@@ -29,6 +30,7 @@ class DesignData {
   final bool camPolice;
   final int? camMax;
   final double camFrac;
+  final String? road; // «A2» или название улицы
 }
 
 const _dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];

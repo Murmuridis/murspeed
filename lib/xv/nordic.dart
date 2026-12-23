@@ -8,6 +8,7 @@ import '../designs.dart';
 import '../radar_family.dart';
 import 'camera_alerts.dart';
 import 'compass_tape.dart';
+import 'road_badge.dart';
 
 /// Christmas Vision · Nordic Monochrome: строгий HUD поверх рождественских сцен.
 /// Зоны заданы в долях экрана (ТЗ, раздел 4). Компоненты независимы от фона.
@@ -71,6 +72,7 @@ class NordicDashboard extends StatelessWidget {
         Positioned(left: W * 0.03, right: W * 0.03, top: H * 0.03, height: math.max(H * 0.06, 44), child: topBar ?? NordicTopBar(status: status, camCount: camCount, demo: demo)),
         Positioned(left: W * 0.3, right: W * 0.3, top: H * 0.10, height: H * 0.26, child: NordicSpeed(speed: speed, d: d, lost: status.gpsLost)),
         Positioned(left: W * 0.69, top: H * 0.17, width: W * 0.28, height: H * 0.105, child: CompassTape(heading: course)),
+        Positioned(left: W * 0.69, top: H * 0.29, width: W * 0.28, height: H * 0.05, child: RoadBadge(road: d.road)),
         Positioned.fill(
             child: CameraAlertOverlay(
           blips: demo
@@ -208,9 +210,20 @@ class NordicSpeed extends StatelessWidget {
         SizedBox(
           height: h * 0.72,
           child: FittedBox(
-            child: Text(lost ? '—' : '${speed.round()}',
-                style: NordicTheme.t(100, color: col, w: FontWeight.w600, ls: -2)
-                    .copyWith(shadows: [Shadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12)])),
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              height: h * 0.72,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                // пустое место слева равно знаку справа: цифры остаются по центру
+                if (d.limit != null) SizedBox(width: h * 0.56),
+                FittedBox(
+                  child: Text(lost ? '—' : '${speed.round()}',
+                      style: NordicTheme.t(100, color: col, w: FontWeight.w600, ls: -2)
+                          .copyWith(shadows: [Shadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12)])),
+                ),
+                if (d.limit != null) ...[SizedBox(width: h * 0.1), limitSign(d.limit, h * 0.46)],
+              ]),
+            ),
           ),
         ),
         SizedBox(height: h * 0.04),
@@ -390,7 +403,6 @@ class NordicPortrait extends StatelessWidget {
       child: LayoutBuilder(builder: (context, b) {
         final W = b.maxWidth, H = b.maxHeight;
         final sceneTop = H * 0.23, sceneH = H * 0.59;
-        final cd = math.min(W * 0.27, 140.0);
         return Stack(clipBehavior: Clip.hardEdge, children: [
           // пейзаж: кадрирование по центру, края плавно уходят в тёмный фон
           Positioned(
@@ -426,6 +438,7 @@ class NordicPortrait extends StatelessWidget {
             ),
           ),
           Positioned(left: W * 0.16, right: W * 0.16, top: sceneTop + H * 0.015, height: W * 0.115, child: CompassTape(heading: course)),
+          Positioned(left: W * 0.1, right: W * 0.1, top: sceneTop + H * 0.015 + W * 0.125, height: W * 0.055, child: RoadBadge(road: d.road)),
           Positioned(left: W * 0.04, right: W * 0.04, top: H * 0.83, height: H * 0.15, child: _PortraitStats(stats: stats, protection: status.protection, d: d, alert: NordicCamAlert.active(d, !demo && status.gpsLost), blink: blink)),
           if (overlay != null) Positioned(left: 12, right: 12, top: sceneTop, child: overlay!),
         ]);

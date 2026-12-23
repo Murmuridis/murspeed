@@ -90,6 +90,7 @@ class DriveController extends ChangeNotifier {
 
   double get radarRange => settings.radarRange.toDouble();
   int? get limit => limits.limit;
+  String? get road => limits.road;
 
   /// Насколько превышено ограничение (км/ч), или null, если ограничения нет.
   double? get excess {

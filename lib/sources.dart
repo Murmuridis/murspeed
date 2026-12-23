@@ -160,6 +160,35 @@ class Overpass {
 /// теги maxspeed, zone:maxspeed и типы вида «NL:urban».
 class SpeedLimitSource {
   int? limit;
+  String? road; // «A2», «N65» или название улицы
+  String? _roadNext;
+
+  /// Номер дороги (A/N важнее европейского E), иначе название улицы.
+  static String? roadFromTags(Map tags) {
+    final refs = [
+      for (final r in (tags['ref']?.toString() ?? '').split(';'))
+        if (r.trim().isNotEmpty) r.trim().replaceAll(' ', ''),
+    ];
+    if (refs.isNotEmpty) return refs.firstWhere((r) => !r.startsWith('E'), orElse: () => refs.first);
+    final n = tags['name']?.toString().trim() ?? '';
+    return n.isEmpty ? null : n;
+  }
+
+  /// Меняем дорогу только после двух одинаковых замеров подряд:
+  /// иначе на мостах и перекрёстках мелькало бы чужое название.
+  bool setRoad(String? r) {
+    if (r == road) {
+      _roadNext = r;
+      return false;
+    }
+    if (r != _roadNext) {
+      _roadNext = r;
+      return false;
+    }
+    road = r;
+    return true;
+  }
+
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _hit = DateTime.fromMillisecondsSinceEpoch(0);
   double? _lat, _lon;
@@ -253,6 +282,7 @@ class SpeedLimitSource {
         }
       }
       int? found;
+      String? name;
       var best = 30.0; // дальше 30 м от дороги — не считаем
       for (final w in _ways) {
         final geom = w.$2;
@@ -264,18 +294,20 @@ class SpeedLimitSource {
           if (dd < best) {
             best = dd;
             found = fromTags(w.$1);
+            name = roadFromTags(w.$1);
           }
         }
       }
+      final roadChanged = setRoad(name);
       if (found != null) _hit = now;
       if (found == null && limit != null && now.difference(_hit).inSeconds < 60) {
-        return false;
+        return roadChanged;
       }
       if (found != limit) {
         limit = found;
         return true;
       }
-      return false;
+      return roadChanged;
     } catch (_) {
       return false;
     } finally {
