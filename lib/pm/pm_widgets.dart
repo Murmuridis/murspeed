@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../battery_chip.dart';
 import '../designs.dart';
+import '../fuel_api.dart' show Station;
+import '../fuel_nav.dart';
 import '../layouts.dart' show fmtDist;
 import '../radar_family.dart';
 import '../weather.dart';
@@ -362,12 +365,50 @@ class PmCameras extends StatelessWidget {
       });
 }
 
-/// Средняя, путь, защита.
+/// Цена — цветом: зелёная дёшево, янтарная средне, красная дорого для этой округи.
+Color _tier(int? t) => switch (t) { 1 => Pm.gps, 2 => Pm.amber, 3 => Pm.red, _ => Pm.text };
+
+/// Ближайшая заправка впереди, путь, защита.
 class PmStats extends StatelessWidget {
-  const PmStats({super.key, required this.stats, required this.protection, this.short = false});
+  const PmStats({super.key, required this.stats, required this.protection, this.fuel, this.short = false});
+  final FuelInfo? fuel;
   final RadarStats stats;
   final int protection;
   final bool short;
+
+  Widget _fuelCell(BuildContext context, Widget Function(String, Widget) cell, double h, TextStyle val) {
+    final f = fuel;
+    if (f == null || f.name == null) {
+      final n = f?.note ?? '';
+      return cell('АЗС', Text(n.isEmpty ? '—' : n, style: val.copyWith(color: Pm.text2)));
+    }
+    final price = f.price;
+    final c = _tier(f.tier);
+    final w = cell(
+        '${f.name} · ${fmtDist(f.dist!)}',
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.local_gas_station_outlined, color: price == null ? Pm.text2 : c, size: h * 0.38),
+          SizedBox(width: h * 0.08),
+          Text(price == null ? 'цены нет' : '${price.toStringAsFixed(2).replaceAll('.', ',')} €', style: val.copyWith(color: price == null ? Pm.text2 : c)),
+        ]));
+    // нажатие — маршрут в навигаторе, выбранном во вкладке «Бензин»
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () async {
+          final st = f.ref;
+          if (st is! Station) return;
+          var pref = 'ask';
+          try {
+            pref = (await SharedPreferences.getInstance()).getString('fuel_nav') ?? 'ask';
+          } catch (_) {}
+          if (context.mounted) Nav.byPref(context, st, pref);
+        },
+        child: Row(children: [w]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, b) {
         final h = b.maxHeight;
@@ -389,7 +430,7 @@ class PmStats extends StatelessWidget {
         final val = Pm.t(h * 0.38, w: FontWeight.w500);
         final sep = SizedBox(height: h * 0.78, child: const PmLine(vertical: true));
         return Row(children: [
-          cell(short ? 'Средняя' : 'Средняя скорость', Text(stats.avg, style: val)),
+          _fuelCell(context, cell, h, val),
           sep,
           cell(short ? 'Путь' : 'Пройденный путь', Text(stats.path.replaceAll('.', ','), style: val)),
           sep,

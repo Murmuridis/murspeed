@@ -107,8 +107,6 @@ class PureMinimalLandscape extends StatelessWidget {
               child: Row(children: [
                 PmGps(s: status, size: sz),
                 sep(42),
-                Text(stats.time, style: Pm.t(44 * u, w: FontWeight.w500)),
-                sep(42),
                 Expanded(child: PmLocationRoad(d: d, size: sz)),
                 sep(42),
                 PmBattery(size: sz),
@@ -156,7 +154,6 @@ class PureMinimalPortrait extends StatelessWidget {
               height: 136 * u,
               child: Row(children: [
                 Expanded(child: Align(alignment: Alignment.centerLeft, child: Pm.fit(PmGps(s: status, size: 42 * u), Alignment.centerLeft))),
-                Text(stats.time, style: Pm.t(52 * u, w: FontWeight.w500)),
                 Expanded(
                   child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     PmBattery(size: 42 * u),
@@ -197,5 +194,5 @@ Widget _bottom(DesignData d, RadarStats stats, RadarStatus status, bool portrait
       padding: EdgeInsets.symmetric(vertical: pad),
       child: _onSection(d, status)
           ? SectionPanel(v: d.section!, unit: d.unit, tall: portrait, flat: true)
-          : PmStats(stats: stats, protection: status.protection, short: portrait),
+          : PmStats(stats: stats, fuel: d.fuelInfo, protection: status.protection, short: portrait),
     );

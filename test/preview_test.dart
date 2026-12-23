@@ -311,9 +311,9 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
         CamAhead(950, 'Контроль скорости', Icons.photo_camera_outlined),
         CamAhead(1400, 'Контроль скорости', Icons.photo_camera_outlined),
       ];
-      Widget pm({double speed = 94, double? hd = 257, int? limit = 100, bool over = false, String? town = "'s-Hertogenbosch", String? road = 'A2', List<CamAhead> cams = cams0, WeatherAhead? w, bool lost = false, String gps = 'GPS: OK', int prot = 0, bool mag = false, SectionView? sec}) => PureMinimal(
+      Widget pm({double speed = 94, double? hd = 257, int? limit = 100, bool over = false, String? town = "'s-Hertogenbosch", String? road = 'A2', List<CamAhead> cams = cams0, WeatherAhead? w, bool lost = false, String gps = 'GPS: OK', int prot = 0, bool mag = false, SectionView? sec, FuelInfo? fuel = const FuelInfo(name: 'Shell', dist: 650, price: 1.829, tier: 1)}) => PureMinimal(
             animate: false,
-            d: DesignData(speed: speed, unit: 'км/ч', limit: limit, over: over, heading: hd, camLabel: null, camDist: null, camColor: Colors.red, camPolice: false, camMax: null, camFrac: 0, town: town, road: road, cams: cams, magnetic: mag, section: sec),
+            d: DesignData(speed: speed, unit: 'км/ч', limit: limit, over: over, heading: hd, camLabel: null, camDist: null, camColor: Colors.red, camPolice: false, camMax: null, camFrac: 0, town: town, road: road, cams: cams, fuelInfo: fuel, magnetic: mag, section: sec),
             stats: const RadarStats(avg: '76 км/ч', path: '56.8 км', dangers: '1', time: '18:42'),
             status: RadarStatus(gpsOk: gps.contains('OK'), gpsText: gps, camText: '', camError: false, update: false, battery: const SizedBox(), weather: w, gpsLost: lost, protection: prot, onSettings: () {}),
           );
@@ -322,8 +322,8 @@ String? mid(double h) => CompassTape.ticks(h, 22).where((t) => t.$2 != null).map
       final views = {
         'a': pm(w: wx(71, -2)),
         'b': pm(speed: 128, over: true, w: wx(2, 14, old: 45), town: 'Sint-Pieters-Leeuw', road: long, cams: cams0.sublist(1), sec: sec),
-        'c': pm(speed: 0, hd: null, limit: null, town: null, road: null, cams: const [], w: null, lost: true, prot: 2),
-        'd': pm(speed: 48, limit: 50, hd: 45, mag: true, cams: const [], w: wx(61, 7), gps: 'GPS: слабый (±60 м)', prot: 1),
+        'c': pm(speed: 0, hd: null, limit: null, town: null, road: null, cams: const [], w: null, lost: true, prot: 2, fuel: const FuelInfo(note: 'нет данных')),
+        'd': pm(speed: 48, limit: 50, hd: 45, mag: true, cams: const [], w: wx(61, 7), gps: 'GPS: слабый (±60 м)', prot: 1, fuel: const FuelInfo(name: 'TotalEnergies Express', dist: 3400, price: 2.049, tier: 3)),
       };
       for (final e in views.entries) {
         tester.view.physicalSize = const Size(2340, 1080);

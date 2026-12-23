@@ -68,6 +68,8 @@ class DriveController extends ChangeNotifier {
   Station? fuel; // ближайшая заправка впереди
   double? fuelDist;
   static const fuelWarnM = 2000.0;
+  FuelBlip? fuelNext; // ближайшая открытая заправка впереди до 5 км
+  bool get fuelKnown => _st.isNotEmpty;
   List<Station> _st = [];
   double? _stLat, _stLng;
   DateTime _stAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -393,6 +395,7 @@ class DriveController extends ChangeNotifier {
     if (!settings.fuelOnRoad) {
       fuelBlips = [];
       fuel = null;
+      fuelNext = null;
       fuelDist = null;
       return;
     }
@@ -419,6 +422,16 @@ class DriveController extends ChangeNotifier {
         best = s;
       }
     }
+    FuelBlip? next;
+    for (final s in _st) {
+      if (s.open == false) continue;
+      final d = distanceM(p.latitude, p.longitude, s.lat, s.lng);
+      if (d > 5000 || (next != null && d >= next.dist)) continue;
+      final brg = bearingDeg(p.latitude, p.longitude, s.lat, s.lng);
+      if (hd != null && angleDiff(brg, hd) > 50) continue;
+      next = FuelBlip(s, d, brg - (hd ?? 0), tier: tierOf(s.price));
+    }
+    fuelNext = next;
     double? cheapest;
     for (final r in raw) {
       final v = r.$1.price;

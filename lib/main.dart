@@ -404,6 +404,7 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
       road: c.road,
       town: c.town,
       magnetic: c.headingSource == 'compass',
+      fuelInfo: _fuelInfo(c),
       cams: [
         for (final (hz, m) in c.camsAhead)
           CamAhead(
@@ -452,6 +453,14 @@ class _DriveScreenState extends State<DriveScreen> with WidgetsBindingObserver {
           RadarBlip(f.rel, f.dist, RadarBlip.fuelColor, false,
               fuel: true, label: _fuelLabel(f.station), price: f.station.price, tier: f.tier, best: f.best, ref: f.station),
       ];
+
+  FuelInfo _fuelInfo(DriveController c) {
+    if (!widget.settings.fuelOnRoad) return const FuelInfo(note: 'выключены');
+    final f = c.fuelNext;
+    if (f == null) return FuelInfo(note: c.fuelKnown ? 'нет рядом' : 'нет данных');
+    final s = f.station;
+    return FuelInfo(name: s.brand.isNotEmpty ? s.brand : s.name, dist: f.dist, price: s.price, tier: f.tier, ref: s);
+  }
 
   String _fuelLabel(dynamic s) {
     final name = (s.brand as String).isNotEmpty ? s.brand as String : s.name as String;

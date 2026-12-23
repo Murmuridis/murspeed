@@ -107,6 +107,7 @@ void main() {
     ctrl
       ..fuelBlips = [FuelBlip(st, 800, 12, tier: 1, best: true), FuelBlip(st2, 1300, -20, tier: 3)]
       ..fuel = st
+      ..fuelNext = FuelBlip(st, 800, 12, tier: 1)
       ..fuelDist = 800;
     final upd = UpdateService(settings.prefs);
     XvSettings.demo = false;

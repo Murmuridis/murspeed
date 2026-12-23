@@ -14,6 +14,16 @@ class CamAhead {
   final IconData icon;
 }
 
+/// Заправка для нижней строки Pure Minimal.
+class FuelInfo {
+  const FuelInfo({this.name, this.dist, this.price, this.tier, this.note = '', this.ref});
+  final String? name; // null — показать [note]
+  final double? dist, price; // метры; € за литр
+  final int? tier;
+  final String note;
+  final Object? ref; // заправка — для навигации
+}
+
 class DesignData {
   const DesignData({
     required this.speed,
@@ -32,7 +42,9 @@ class DesignData {
     this.town,
     this.magnetic = false,
     this.cams = const [],
+    this.fuelInfo,
   });
+  final FuelInfo? fuelInfo;
   final String? town; // населённый пункт; null — неизвестен
   final bool magnetic; // курс от магнитного компаса, а не от GPS
   final List<CamAhead> cams; // ближайшие сначала, до 1500 м
